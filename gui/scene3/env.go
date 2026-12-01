@@ -61,10 +61,12 @@ func DefaultLimitsWithDeadline(ms int) risor3.Limits {
 	}
 }
 
-// buildEnv declares the page contract: document, event and action types, and
-// the page state record. Programs are compiled against it once; every event
-// reuses it (03-host.md 3.2.2).
-func buildEnv(cfg Config) (*risor3.Env, error) {
+// buildEnv declares the page contract: document, event and action types, the
+// page state record, and the imperative Node/Page handles with their host
+// accessors. Programs compile against it once; every event reuses it
+// (03-host.md 3.2.2). The handles close over p; p.view is set after New
+// builds the env, and the impls only read it at run time.
+func buildEnv(cfg Config, p *Page) (*risor3.Env, error) {
 	decls := []risor3.Decl{
 		risor3.NamedType("Anchor", AnchorTypeText),
 		risor3.NamedType("Place", PlaceTypeText),
@@ -75,6 +77,11 @@ func buildEnv(cfg Config) (*risor3.Env, error) {
 		risor3.NamedType("Action", ActionTypeText),
 		risor3.NamedType("State", cfg.StateText),
 		risor3.NamedType("Outcome", outcomeText(cfg.StateText)),
+		risor3.OpaqueType{Name: "Node", Methods: nodeHandleMethods()},
+		risor3.OpaqueType{Name: "Page", Methods: pageHandleMethods()},
+	}
+	for _, fn := range hostFunctions(p) {
+		decls = append(decls, fn)
 	}
 	if cfg.Version != "" {
 		decls = append(decls, risor3.Version(cfg.Version))

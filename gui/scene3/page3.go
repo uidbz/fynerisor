@@ -78,7 +78,24 @@ func New(docBytes []byte, script string, cfg Config) (*Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("scene3: decode document: %w", err)
 	}
-	env, err := buildEnv(cfg)
+
+	dctx, dcancel := context.WithCancel(context.Background())
+	p := &Page{
+		cfg:         cfg,
+		doc:         doc,
+		state:       cfg.InitialState,
+		docValue:    docData(doc),
+		entryParams: map[string][]string{},
+		dctx:        dctx,
+		dcancel:     dcancel,
+		wake:        make(chan struct{}, 1),
+		closed:      make(chan struct{}),
+	}
+	p.deadline = cfg.limitsOrDefault().Deadline
+
+	// The env closes over p (for the handle host functions); p.view is set
+	// below and read only at run time.
+	env, err := buildEnv(cfg, p)
 	if err != nil {
 		return nil, fmt.Errorf("scene3: build env: %w", err)
 	}
@@ -90,22 +107,9 @@ func New(docBytes []byte, script string, cfg Config) (*Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("scene3: compile script: %w", err)
 	}
+	p.env = env
+	p.prog = prog
 
-	dctx, dcancel := context.WithCancel(context.Background())
-	p := &Page{
-		cfg:         cfg,
-		doc:         doc,
-		env:         env,
-		prog:        prog,
-		state:       cfg.InitialState,
-		docValue:    docData(doc),
-		entryParams: map[string][]string{},
-		dctx:        dctx,
-		dcancel:     dcancel,
-		wake:        make(chan struct{}, 1),
-		closed:      make(chan struct{}),
-		deadline:    cfg.limitsOrDefault().Deadline,
-	}
 	for _, e := range prog.Entries() {
 		names := make([]string, 0, len(e.Params))
 		for _, pm := range e.Params {
