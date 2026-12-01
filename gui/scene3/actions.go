@@ -1,0 +1,119 @@
+package scene3
+
+import (
+	"fmt"
+
+	"github.com/uidbz/fynerisor/gui/guithread"
+)
+
+// applyActions runs the action list a handler returned, on the GUI thread,
+// in order, through the same View surface the declarative Engine uses
+// (scene/render actions.go). Action kinds were checked against the closed
+// union by the compiler; unknown kinds here mean an older host against a
+// newer script, so they are reported, not fatal.
+
+func (p *Page) applyActions(actions []any) {
+	if len(actions) == 0 {
+		return
+	}
+	guithread.DoAndWait(func() {
+		for _, a := range actions {
+			p.applyAction(a)
+		}
+	})
+}
+
+func (p *Page) applyAction(a any) {
+	m, ok := a.(map[string]any)
+	if !ok {
+		return
+	}
+	do, _ := m["do"].(string)
+	node, _ := m["node"].(string)
+	status := p.cfg.status()
+
+	switch do {
+	case "show":
+		p.view.SetVisible(node, true)
+	case "hide":
+		p.view.SetVisible(node, false)
+	case "toggle":
+		p.view.SetVisible(node, !p.view.IsVisible(node))
+	case "set":
+		prop, _ := m["prop"].(string)
+		if !p.view.RuntimeSet(node, prop, normalizeActionValue(m["value"])) {
+			status(fmt.Sprintf("set %s.%s: no such node or property", node, prop))
+		}
+	case "status":
+		if text, ok := m["text"].(string); ok {
+			status(text)
+		}
+	case "navigate":
+		to, _ := m["to"].(string)
+		if p.cfg.Navigator != nil {
+			p.cfg.Navigator.Navigate(to)
+		} else {
+			status("navigate: no navigator")
+		}
+	case "back":
+		if p.cfg.Navigator != nil {
+			p.cfg.Navigator.Back()
+		} else {
+			status("back: no navigator")
+		}
+	case "open":
+		ref, _ := m["ref"].(string)
+		if ref == "" {
+			status("open: nothing to open")
+			return
+		}
+		if p.cfg.Opener != nil {
+			p.cfg.Opener.Open(ref)
+		} else {
+			status("open: no opener")
+		}
+	case "play":
+		ref, _ := m["ref"].(string)
+		if p.cfg.Opener != nil {
+			p.cfg.Opener.Play(ref)
+		} else {
+			status("play: no opener")
+		}
+	case "pause":
+		if p.cfg.Opener != nil {
+			p.cfg.Opener.Pause()
+		} else {
+			status("pause: no opener")
+		}
+	case "select":
+		status("select: editor-only action")
+	default:
+		status(fmt.Sprintf("unknown action %q", do))
+	}
+}
+
+// normalizeActionValue maps v3 data numbers to the shapes component setters
+// expect (v3 hands whole numbers back as int64; scene props are float64
+// after Decode).
+func normalizeActionValue(v any) any {
+	switch x := v.(type) {
+	case int64:
+		return float64(x)
+	case int:
+		return float64(x)
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = normalizeActionValue(e)
+		}
+		return out
+	case map[string]any:
+		m := make(map[string]any, len(x))
+		for k, e := range x {
+			m[k] = normalizeActionValue(e)
+		}
+		return m
+	default:
+		return v
+	}
+}

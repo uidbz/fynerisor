@@ -4,6 +4,7 @@ go 1.27.2
 
 require (
 	fyne.io/fyne/v2 v2.8.2
+	github.com/deepnoodle-ai/risor/go/v3 v3.0.0-rc.1
 	github.com/deepnoodle-ai/risor/v2 v2.2.0
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/go-sql-driver/mysql v1.8.1

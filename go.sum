@@ -63,6 +63,8 @@ github.com/clipperhouse/uax29/v2 v2.2.0/go.mod h1:EFJ2TJMRUaplDxHKj1qAEhCtQPW2tJ
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/deepnoodle-ai/risor/go/v3 v3.0.0-rc.1 h1:it1vUGnk65URvY9+6CGvljfJU382C1NNsEKDv4gOLbY=
+github.com/deepnoodle-ai/risor/go/v3 v3.0.0-rc.1/go.mod h1:B+ot700yblZynZyEdPM5aWpEBdQtsVQvykWg9FoImpI=
 github.com/deepnoodle-ai/risor/v2 v2.2.0 h1:T1MuZdW++NXv+BOKuky/KpBRtHIwmVOJChk1qtUFolo=
 github.com/deepnoodle-ai/risor/v2 v2.2.0/go.mod h1:3y7WJNp9qnQe4MtKeE2tiwDiIWS6AScz131IuRE6oRo=
 github.com/deepnoodle-ai/wonton v0.0.37 h1:NL71j6NUKpqAQ+T0HorbG7Difo77v9Dfelt6XpnGZ6w=
