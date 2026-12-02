@@ -39,8 +39,9 @@ type Config struct {
 
 	// Decls extends the page environment with host-specific declarations:
 	// host functions (risor.Func) and opaque types (risor.OpaqueType).
-	// This is the extension point embedding hosts use — goto serves app
-	// globals (settings files, daemon bridges, exec) to v3 pages this way.
+	// This is the extension point embedding hosts use — an embedding
+	// host serves app globals (settings files, connection bridges, exec)
+	// to v3 pages this way.
 	// Keep names clear of the page contract (Doc/State/Event/Action/
 	// Outcome/Node/Page, node(), page(), and the core string helpers
 	// trim/trimPrefix/trimSuffix/replaceAll/upper/lower/contains/

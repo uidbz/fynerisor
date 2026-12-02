@@ -28,14 +28,14 @@ func TestCoreStringHelpers(t *testing.T) {
 
 	script := `
 export const probe = (doc: Doc, state: State, ev: Event): Outcome => {
-  const path = replaceAll("C:\\goto\\data ", "\\", "/");
+  const path = replaceAll("C:\\app\\data ", "\\", "/");
   const cleaned = trim(path);
   const joined = join(split("a,b,c", ","), "-");
-  const flags = contains(cleaned, "/goto") && hasPrefix(joined, "a-") && hasSuffix(joined, "-c")
+  const flags = contains(cleaned, "/app") && hasPrefix(joined, "a-") && hasSuffix(joined, "-c")
                 && upper("x") == "X" && lower("Y") == "y"
                 && trimPrefix("--k", "--") == "k" && trimSuffix("k--", "--") == "k";
   ({state: {ok: flags}, actions: [
-    {do: "status", text: (flags && joined == "a-b-c" && cleaned == "C:/goto/data")
+    {do: "status", text: (flags && joined == "a-b-c" && cleaned == "C:/app/data")
                          ? "core-ok" : "core-FAIL"}]})
 };
 `

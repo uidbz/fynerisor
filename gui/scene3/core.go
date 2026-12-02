@@ -9,10 +9,11 @@ import (
 // core.go — the small pure helpers every v3 page gets. The go/v3
 // environment is exactly what the host declares: a Risor v3 script has no
 // built-in functions at all. Page scripts keep needing the same string
-// work (path normalization is the platepilot pattern: backslashes,
-// padding), so the kernel declares this closed set itself; hosts stay
-// responsible for everything with failure or state. Config.Decls names
-// must keep clear of these (collision = env builder error at page open).
+// work (path normalization — backslashes, padding — recurs across
+// production pages), so the kernel declares this closed set itself; hosts
+// stay responsible for everything with failure or state. Config.Decls
+// names must keep clear of these (collision = env builder error at page
+// open).
 func coreFunctions() []risor3.Function {
 	str1 := func(fn func(string) string) func(*risor3.Call, []any) (any, error) {
 		return func(_ *risor3.Call, a []any) (any, error) {

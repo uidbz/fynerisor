@@ -21,8 +21,8 @@ func (*hostJob) OpaqueType() string { return "Job" }
 // TestHostDeclsExtension proves the Config.Decls extension point: the
 // embedding host injects a host function plus an opaque type, and that
 // opaque state lives in Go and persists across runs (design 19-11). This
-// is the exact shape the goto pilot bridge uses to hand a v3 page its
-// job runner, daemon bridge and settings access.
+// is the shape an embedding host uses to hand a v3 page its job runner,
+// connection bridge and settings access.
 func TestHostDeclsExtension(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
