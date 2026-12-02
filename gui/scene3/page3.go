@@ -210,8 +210,17 @@ func (p *Page) Dispatch(ctx context.Context, handler string, ev map[string]any) 
 	if err != nil {
 		return fmt.Errorf("scene3: outcome of %s: %w", handler, err)
 	}
-	p.state = state
-	p.applyActions(actions)
+	// Actions touch live widgets, and Dispatch runs on the page dispatcher
+	// goroutine: with a real Fyne driver the apply phase must happen on the
+	// GUI thread, exactly like the M2 handle methods. (The test driver
+	// inlines cross-thread Do calls onto the caller, so test behavior is
+	// unchanged.)
+	if err := guiWait(ctx, func() {
+		p.state = state
+		p.applyActions(actions)
+	}); err != nil {
+		return err
+	}
 	return nil
 }
 
