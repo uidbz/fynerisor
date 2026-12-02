@@ -141,8 +141,8 @@ func Specs() []scene.ComponentSpec {
 			Type: "tabs", Title: "Tabs", Category: "Layout", Icon: "tabs",
 			Doc: "One tab per child; the child's place.title names the tab.", Kind: scene.Tabs,
 			DefaultPlace: defaultPlace(480, 320),
-			Props: []scene.PropSpec{enum("location", "Tab location", "Layout", "top", "top", "bottom", "left", "right")},
-			Events: []scene.EventSpec{ev("selected", "A tab became active; evt fields: item (the tab title) and index (tab position).")},
+			Props:        []scene.PropSpec{enum("location", "Tab location", "Layout", "top", "top", "bottom", "left", "right")},
+			Events:       []scene.EventSpec{ev("selected", "A tab became active; evt fields: item (the tab title) and index (tab position).")},
 		},
 		{
 			Type: "accordion", Title: "Accordion", Category: "Layout", Icon: "accordion",
