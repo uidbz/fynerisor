@@ -75,6 +75,7 @@ const ActionTypeText = `{do: "navigate", to: string} |
 	{do: "hide", node: string} |
 	{do: "toggle", node: string} |
 	{do: "set", node: string, prop: string, value: any} |
+	{do: "append", node: string, text: string} |
 	{do: "open", ref: string} |
 	{do: "play", ref: string} |
 	{do: "pause"} |

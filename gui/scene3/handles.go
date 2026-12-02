@@ -9,6 +9,7 @@ import (
 
 	"github.com/uidbz/fynerisor/gui/guithread"
 	scenedoc "github.com/uidbz/fynerisor/scene"
+	"github.com/uidbz/fynerisor/scene/render"
 )
 
 // M2: opaque handles. Data actions (actions.go) cover the common case; the
@@ -54,6 +55,30 @@ func nodeHandleMethods() map[string]risor3.Function {
 				return nil, errors.New("no such node or property: " + h.id + "." + prop)
 			}
 			return h, nil // chain: n.set(...).text()
+		}},
+		"append": {Type: "(text: string) => Node !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			text, _ := args[1].(string)
+			var fail string
+			if err := guiWait(c.Context(), func() {
+				live, ok := h.page.view.Live(h.id)
+				if !ok {
+					fail = "no such node: " + h.id
+					return
+				}
+				app, ok := render.AppenderOf(live)
+				if !ok {
+					fail = "not an appending component: " + h.id
+					return
+				}
+				app.AppendText(text)
+			}); err != nil {
+				return nil, err
+			}
+			if fail != "" {
+				return nil, errors.New(fail)
+			}
+			return h, nil // chain like set
 		}},
 		"show": {Type: "() => null", Impl: func(c *risor3.Call, args []any) (any, error) {
 			h := args[0].(*nodeHandle)

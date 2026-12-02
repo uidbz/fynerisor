@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/uidbz/fynerisor/gui/guithread"
+	"github.com/uidbz/fynerisor/scene/render"
 )
 
 // applyActions runs the action list a handler returned, on the GUI thread,
@@ -43,6 +44,20 @@ func (p *Page) applyAction(a any) {
 		prop, _ := m["prop"].(string)
 		if !p.view.RuntimeSet(node, prop, normalizeActionValue(m["value"])) {
 			status(fmt.Sprintf("set %s.%s: no such node or property", node, prop))
+		}
+	case "append":
+		// Streaming log lines: components whose live implements
+		// render.Appender (the log component does) accept lines.
+		text, _ := m["text"].(string)
+		live, ok := p.view.Live(node)
+		if !ok {
+			status("append " + node + ": no such node")
+			break
+		}
+		if app, ok := render.AppenderOf(live); ok {
+			app.AppendText(text)
+		} else {
+			status("append " + node + ": not an appending component")
 		}
 	case "status":
 		if text, ok := m["text"].(string); ok {

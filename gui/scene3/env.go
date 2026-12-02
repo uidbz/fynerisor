@@ -42,7 +42,9 @@ type Config struct {
 	// This is the extension point embedding hosts use — goto serves app
 	// globals (settings files, daemon bridges, exec) to v3 pages this way.
 	// Keep names clear of the page contract (Doc/State/Event/Action/
-	// Outcome/Node/Page, node(), page()): collisions surface as env
+	// Outcome/Node/Page, node(), page(), and the core string helpers
+	// trim/trimPrefix/trimSuffix/replaceAll/upper/lower/contains/
+	// hasPrefix/hasSuffix/split/join): collisions surface as env
 	// builder errors at page open, not at run time.
 	Decls []risor3.Decl
 
@@ -90,6 +92,9 @@ func buildEnv(cfg Config, p *Page) (*risor3.Env, error) {
 		risor3.OpaqueType{Name: "Page", Methods: pageHandleMethods()},
 	}
 	for _, fn := range hostFunctions(p) {
+		decls = append(decls, fn)
+	}
+	for _, fn := range coreFunctions() {
 		decls = append(decls, fn)
 	}
 	decls = append(decls, cfg.Decls...)
