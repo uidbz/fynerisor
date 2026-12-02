@@ -175,19 +175,33 @@ func main() {
 		}
 		anyDiv = true
 		fmt.Fprintf(out, "### %s — %d/%d, %d signatures\n\n", c.name, c.n, len(canvas), c.sigs)
-		bySig := map[string]int{}
+		bySig := map[string][]string{}
 		for _, e := range canvas {
 			if s, ok := e.members[c.name]; ok {
-				bySig[printSig(s)]++
+				bySig[printSig(s)] = append(bySig[printSig(s)], e.name)
 			}
 		}
-		var sigs []cov
-		for sig, n := range bySig {
-			sigs = append(sigs, cov{sig, n, 1})
+		type divSig struct {
+			sig   string
+			types []string
 		}
-		sort.Slice(sigs, func(i, j int) bool { return sigs[i].n > sigs[j].n })
+		var sigs []divSig
+		for sig, types := range bySig {
+			sort.Strings(types)
+			sigs = append(sigs, divSig{sig, types})
+		}
+		sort.Slice(sigs, func(i, j int) bool {
+			if len(sigs[i].types) != len(sigs[j].types) {
+				return len(sigs[i].types) > len(sigs[j].types)
+			}
+			return sigs[i].sig < sigs[j].sig
+		})
 		for _, s := range sigs {
-			fmt.Fprintf(out, "- `%s` — %d types\n", s.name, s.n)
+			if len(s.types) > 8 {
+				fmt.Fprintf(out, "- `%s` — %d types (e.g. %s, …)\n", s.sig, len(s.types), strings.Join(s.types[:8], ", "))
+			} else {
+				fmt.Fprintf(out, "- `%s` — %s\n", s.sig, strings.Join(s.types, ", "))
+			}
 		}
 		fmt.Fprintln(out)
 	}
