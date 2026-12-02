@@ -126,8 +126,11 @@ func New(docBytes []byte, script string, cfg Config) (*Page, error) {
 		Navigator: cfg.Navigator,
 		Opener:    cfg.Opener,
 		Status:    cfg.status(),
+		// The page is its own caller from the first render: a component
+		// that fires during tree construction (tab auto-selection) must
+		// reach an entry point, not report "no script bound".
+		Caller: p,
 	})
-	p.view.SetCaller(p)
 
 	go p.dispatchLoop()
 	return p, nil
@@ -371,6 +374,25 @@ func convertEvent(evt map[string]any) map[string]any {
 		}
 		if idx, ok := evt["index"]; ok {
 			out["index"] = idx
+		}
+	case "cellTapped":
+		// Table cell taps keep their coordinates and content (table spec:
+		// row/col display position, dataRow index into the fed rows).
+		// The render layer names the displayed text "text"; the union
+		// calls it "cell" to keep "text" out of event records generally.
+		if s, ok := evt["text"].(string); ok && s != "" {
+			out["cell"] = s
+		}
+		if s, ok := evt["column"].(string); ok && s != "" {
+			out["column"] = s
+		}
+		for _, key := range []string{"row", "col", "dataRow"} {
+			switch n := evt[key].(type) {
+			case int:
+				out[key] = int64(n)
+			case int64:
+				out[key] = n
+			}
 		}
 	case "submitted":
 		if v, ok := evt["value"]; ok && v != "" {

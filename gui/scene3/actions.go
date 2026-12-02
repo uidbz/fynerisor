@@ -59,6 +59,20 @@ func (p *Page) applyAction(a any) {
 		} else {
 			status("append " + node + ": not an appending component")
 		}
+	case "rows":
+		// Feeding a table: components whose live implements render.RowModel
+		// (the table component does) take the whole row set at once.
+		live, ok := p.view.Live(node)
+		if !ok {
+			status("rows " + node + ": no such node")
+			break
+		}
+		rm, ok := render.RowModelOf(live)
+		if !ok {
+			status("rows " + node + ": not a row model")
+			break
+		}
+		rm.SetRows(actionRows(m["rows"]))
 	case "status":
 		if text, ok := m["text"].(string); ok {
 			status(text)
@@ -131,4 +145,36 @@ func normalizeActionValue(v any) any {
 	default:
 		return v
 	}
+}
+
+// actionRows converts a rows action payload to the RowModel shape. The
+// compiler checked string[][] before the value got here; the shape juggling
+// only covers how the v3 runtime hands lists back (nested []any, sometimes
+// typed slices).
+func actionRows(v any) [][]string {
+	var outer []any
+	switch o := v.(type) {
+	case []any:
+		outer = o
+	case nil:
+		return nil
+	default:
+		return nil
+	}
+	rows := make([][]string, 0, len(outer))
+	for _, r := range outer {
+		switch e := r.(type) {
+		case []string:
+			rows = append(rows, e)
+		case []any:
+			row := make([]string, 0, len(e))
+			for _, c := range e {
+				if s, ok := c.(string); ok {
+					row = append(row, s)
+				}
+			}
+			rows = append(rows, row)
+		}
+	}
+	return rows
 }

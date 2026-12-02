@@ -800,11 +800,41 @@ type tabsLive struct {
 	children []render.Live
 	items    map[render.Live]*container.TabItem
 	bc       *render.BuildContext
+	id       string
+	// suppress guards structural re-syncs: fyne auto-selects a tab inside
+	// SetItems (and sync() may call SelectIndex for reorder), firing
+	// OnSelected synchronously. Those are not user tab switches, and the
+	// initial one would also precede the page binding its caller.
+	suppress bool
+	// editing is true in the designer, where an inserted child becomes
+	// the active tab; rendered pages keep the first tab.
+	editing bool
 }
 
 func newTabs(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	tabs := container.NewAppTabs()
-	l := &tabsLive{tabs: tabs, items: make(map[render.Live]*container.TabItem), bc: bc}
+	l := &tabsLive{tabs: tabs, items: make(map[render.Live]*container.TabItem), bc: bc, id: n.ID}
+	// The designer wants a freshly inserted child to become the active tab
+	// (visible feedback for the edit); a rendered page must open on its
+	// first tab. Mode tells us which world we are in.
+	l.editing = bc.Mode == render.ModeEdit
+	// Tab switches are script-worthy (refresh the visible tab only): the
+	// event reaches documents wired with on.selected, carrying the tab
+	// title and position. Fyne fires this for user taps, not for the
+	// initial tab, matching how scripts seed the first view themselves.
+	tabs.OnSelected = func(t *container.TabItem) {
+		if l.suppress {
+			return
+		}
+		index := -1
+		for i, c := range l.children {
+			if l.items[c] == t {
+				index = i
+				break
+			}
+		}
+		bc.Emit(l.id, "selected", map[string]any{"item": t.Text, "index": int64(index)})
+	}
 	l.applyLocation(n)
 	return l, nil
 }
@@ -853,7 +883,13 @@ func (l *tabsLive) Insert(index int, child render.Live, p scene.Place) error {
 	l.children = append(l.children, nil)
 	copy(l.children[index+1:], l.children[index:])
 	l.children[index] = child
-	l.sync(index)
+	// In the designer the inserted child becomes the active tab; a
+	// rendered page keeps the first tab (fyne's SetItems default).
+	sel := index
+	if !l.editing {
+		sel = -1
+	}
+	l.sync(sel)
 	return nil
 }
 
@@ -919,10 +955,12 @@ func (l *tabsLive) tabItems() []*container.TabItem {
 func (l *tabsLive) Destroy() {}
 
 func (l *tabsLive) sync(selectIndex int) {
+	l.suppress = true
 	l.tabs.SetItems(l.tabItems())
 	if selectIndex >= 0 && selectIndex < len(l.children) {
 		l.tabs.SelectIndex(selectIndex)
 	}
+	l.suppress = false
 	l.tabs.Refresh()
 }
 

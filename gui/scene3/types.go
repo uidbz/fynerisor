@@ -61,6 +61,8 @@ const EventTypeText = `{kind: "tapped", node: string} |
 	{kind: "selected", node: string, index?: int, item?: any} |
 	{kind: "submitted", node: string, value?: any} |
 	{kind: "clicked", node: string} |
+	{kind: "cellTapped", node: string, row?: int, col?: int,
+		column?: string, cell?: string, dataRow?: int} |
 	{kind: "shortcut", key: string} |
 	{kind: "timer", name: string} |
 	{kind: "page"}`
@@ -69,6 +71,9 @@ const EventTypeText = `{kind: "tapped", node: string} |
 // applier and Engine.runAction agree. "call" is absent on purpose: v3 entry
 // points call each other inside one run (design 17 4.1); the host never
 // bounces through a second dispatch. "status" maps to the page status line.
+// Two verbs are v3-only (no scene/render Engine counterpart, so they never
+// appear in a document's on-wiring, only in a handler's outcome): "append"
+// streams lines into appending components, "rows" feeds a table's row set.
 const ActionTypeText = `{do: "navigate", to: string} |
 	{do: "back"} |
 	{do: "show", node: string} |
@@ -76,6 +81,7 @@ const ActionTypeText = `{do: "navigate", to: string} |
 	{do: "toggle", node: string} |
 	{do: "set", node: string, prop: string, value: any} |
 	{do: "append", node: string, text: string} |
+	{do: "rows", node: string, rows: string[][]} |
 	{do: "open", ref: string} |
 	{do: "play", ref: string} |
 	{do: "pause"} |
