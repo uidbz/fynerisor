@@ -124,7 +124,7 @@ func main() {
 		fmt.Fprintln(out, "(none — every common method has one printed signature)")
 	}
 
-	// Container-only verbs (Append/Remove) — the candidate Container surface.
+	// Coverage layers: candidate interface stack.
 	fmt.Fprintf(out, "\n## Coverage layers (candidate interface stack)\n\n")
 	fmt.Fprintf(out, "Methods ranked by how many canvas types carry them. A layer with a high, "+
 		"uniform count and one printed signature is a good interface; low or mixed counts mean the "+
@@ -164,6 +164,35 @@ func main() {
 			flag = " ⚠"
 		}
 		fmt.Fprintf(out, "| %s | %d/%d%s | %d |\n", c.name, c.n, len(canvas), flag, c.sigs)
+	}
+
+	fmt.Fprintf(out, "\n## Divergent signatures among widely-shared methods\n\n")
+	threshold := len(canvas) * 4 / 5
+	anyDiv := false
+	for _, c := range covs {
+		if c.n < threshold || c.sigs <= 1 {
+			continue
+		}
+		anyDiv = true
+		fmt.Fprintf(out, "### %s — %d/%d, %d signatures\n\n", c.name, c.n, len(canvas), c.sigs)
+		bySig := map[string]int{}
+		for _, e := range canvas {
+			if s, ok := e.members[c.name]; ok {
+				bySig[printSig(s)]++
+			}
+		}
+		var sigs []cov
+		for sig, n := range bySig {
+			sigs = append(sigs, cov{sig, n, 1})
+		}
+		sort.Slice(sigs, func(i, j int) bool { return sigs[i].n > sigs[j].n })
+		for _, s := range sigs {
+			fmt.Fprintf(out, "- `%s` — %d types\n", s.name, s.n)
+		}
+		fmt.Fprintln(out)
+	}
+	if !anyDiv {
+		fmt.Fprintf(out, "For methods carried by at least %d/%d types: none diverge.\n\n", threshold, len(canvas))
 	}
 
 	fmt.Fprintf(out, "\n## Container verbs (candidate Container interface)\n\n")
