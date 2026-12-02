@@ -114,9 +114,7 @@ func init() {
 		return object.Nil, nil
 	})
 	formDialogAttrs.
-		Define("Resize").Args("arg1",
-
-		"arg2").Returns("nil").Impl(func(obj *FormDialog, ctx context.Context, args ...object.Object) (object.Object, error) {
+		Define("Resize").Args("width", "height").Returns("nil").Impl(func(obj *FormDialog, ctx context.Context, args ...object.Object) (object.Object, error) {
 		width, err := object.AsFloat(args[0])
 		if err !=
 			nil {
