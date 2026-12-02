@@ -37,6 +37,15 @@ type Config struct {
 	// Status receives page status lines (bad actions, host messages).
 	Status func(string)
 
+	// Decls extends the page environment with host-specific declarations:
+	// host functions (risor.Func) and opaque types (risor.OpaqueType).
+	// This is the extension point embedding hosts use — goto serves app
+	// globals (settings files, daemon bridges, exec) to v3 pages this way.
+	// Keep names clear of the page contract (Doc/State/Event/Action/
+	// Outcome/Node/Page, node(), page()): collisions surface as env
+	// builder errors at page open, not at run time.
+	Decls []risor3.Decl
+
 	// Version pins the spec version the script compiles against, per the
 	// versioning policy ("3.0"). Empty pins nothing (newest).
 	Version string
@@ -83,6 +92,7 @@ func buildEnv(cfg Config, p *Page) (*risor3.Env, error) {
 	for _, fn := range hostFunctions(p) {
 		decls = append(decls, fn)
 	}
+	decls = append(decls, cfg.Decls...)
 	if cfg.Version != "" {
 		decls = append(decls, risor3.Version(cfg.Version))
 	}
