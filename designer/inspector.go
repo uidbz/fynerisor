@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/color"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/uidbz/fynerisor/internal/colors"
 	"github.com/uidbz/fynerisor/scene"
+	"github.com/uidbz/fynerisor/scene/handlers"
 )
 
 type inspector struct {
@@ -600,6 +602,27 @@ func (i *inspector) events(n *scene.Node) {
 				}
 				apply(false)
 			}
+			if a.Do == "call" {
+				edit := widget.NewButton("Edit handler", func() {
+					cur, ok := i.ed.doc.Find(n.ID)
+					if !ok || idx >= len(cur.On[ev]) {
+						return
+					}
+					actions := append([]scene.Action(nil), cur.On[ev]...)
+					handler := actions[idx].Handler
+					if handler == "" {
+						handler = handlers.NameFor(i.ed.doc, n.ID, ev)
+						actions[idx].Handler = handler
+						i.setOn(ev, n, actions, true)
+					}
+					if i.ed.opts.EditHandler != nil {
+						i.ed.opts.EditHandler(i.ed.doc.Script, handler)
+						return
+					}
+					i.ed.setStatus("Handler: " + handler)
+				})
+				i.box.Add(edit)
+			}
 			del := widget.NewButton("×", func() {
 				cur, ok := i.ed.doc.Find(n.ID)
 				if !ok {
@@ -626,7 +649,34 @@ func (i *inspector) events(n *scene.Node) {
 			actions = append(actions, scene.Action{Do: "navigate"})
 			i.setOn(addEv, n, actions, true)
 		})
-		i.box.Add(add)
+		addHandler := widget.NewButton("+ handler", func() {
+			cur, ok := i.ed.doc.Find(n.ID)
+			if !ok {
+				return
+			}
+			// Reuse a call action for the conventional handler (or an unnamed
+			// one) instead of adding a duplicate: each duplicate would run
+			// the handler once more per event.
+			handler := handlers.NameFor(i.ed.doc, n.ID, addEv)
+			actions := append([]scene.Action(nil), cur.On[addEv]...)
+			idx := slices.IndexFunc(actions, func(a scene.Action) bool {
+				return a.Do == "call" && (a.Handler == handler || a.Handler == "")
+			})
+			switch {
+			case idx < 0:
+				actions = append(actions, scene.Action{Do: "call", Handler: handler})
+				i.setOn(addEv, n, actions, true)
+			case actions[idx].Handler == "":
+				actions[idx].Handler = handler
+				i.setOn(addEv, n, actions, true)
+			}
+			if i.ed.opts.EditHandler != nil {
+				i.ed.opts.EditHandler(i.ed.doc.Script, handler)
+				return
+			}
+			i.ed.setStatus("Handler: " + handler)
+		})
+		i.box.Add(container.NewGridWithColumns(2, add, addHandler))
 	}
 }
 

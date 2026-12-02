@@ -45,6 +45,7 @@ var (
 	evHoverOut  = ev("hoverOut", "The pointer left the component.")
 	evChanged   = ev("changed", "The value changed.")
 	evSubmitted = ev("submitted", "The value was submitted.")
+	evCancelled = ev("cancelled", "The form's cancel button was tapped.")
 )
 
 func defaultPlace(w, h float64) scene.Place { return scene.Place{W: w, H: h} }
@@ -342,6 +343,50 @@ func Specs() []scene.ComponentSpec {
 				p("step", "Step", "Content", scene.PropNumber, 1.0),
 			},
 			Events: []scene.EventSpec{evChanged},
+		},
+
+		{
+			Type: "form", Title: "Form", Category: "Input", Icon: "edit",
+			Doc: "Labeled input rows; its children are field nodes. Labels align across rows. With submit-text set, the form shows its own standard submit button row and emits submitted.", Kind: scene.Ordered,
+			DefaultPlace: defaultPlace(340, 240),
+			Props: []scene.PropSpec{
+				p("submit-text", "Submit text", "Content", scene.PropString, ""),
+				p("cancel-text", "Cancel text", "Content", scene.PropString, ""),
+			},
+			Events: []scene.EventSpec{evSubmitted, evCancelled},
+		},
+		{
+			Type: "field", Title: "Field", Category: "Input", Icon: "edit",
+			Doc:  "A labeled row inside a form; wraps exactly one input component (entry, select, check, slider, …).",
+			Kind: scene.Ordered, MaxChildren: 1,
+			DefaultPlace: defaultPlace(340, 48),
+			Props: []scene.PropSpec{
+				p("label", "Label", "Content", scene.PropString, "Field"),
+				p("help", "Help text", "Content", scene.PropString, ""),
+			},
+		},
+
+		// ---------------------------------------------------------------- data
+		{
+			Type: "table", Title: "Table", Category: "Data", Icon: "list",
+			Doc: "A data grid with title, filter, sorting and paging; rows are fed by the page script (node.SetRows).", Kind: scene.Leaf,
+			DefaultPlace: defaultPlace(560, 320),
+			DefaultProps: map[string]any{"columns": []any{"A", "B", "C"}},
+			Props: []scene.PropSpec{
+				p("title", "Title", "Content", scene.PropString, ""),
+				p("columns", "Columns", "Data", scene.PropOptions, nil),
+				num("pageSize", "Rows per page", "Data", 10, 1, 1000),
+			},
+			Events: []scene.EventSpec{ev("cellTapped", "A cell was tapped; evt fields: text (the displayed cell), column, row and col (displayed position on the current page) and dataRow (index into the SetRows rows, for node.SetCell; it follows filtering and sorting).")},
+		},
+		{
+			Type: "log", Title: "Log", Category: "Data", Icon: "file",
+			Doc: "A scrolling text log; the page script appends lines (node.Append).", Kind: scene.Leaf,
+			DefaultPlace: defaultPlace(560, 240),
+			Props: []scene.PropSpec{
+				p("text", "Initial text", "Content", scene.PropText, ""),
+				num("maxLines", "Max buffered lines", "Data", 1000, 10, 100000),
+			},
 		},
 
 		// ------------------------------------------------------------ navigation

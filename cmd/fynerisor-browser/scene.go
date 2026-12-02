@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -18,6 +19,7 @@ import (
 	"github.com/uidbz/fynerisor/designer"
 	guiscene "github.com/uidbz/fynerisor/gui/scene"
 	"github.com/uidbz/fynerisor/scene"
+	"github.com/uidbz/fynerisor/scene/handlers"
 	"github.com/uidbz/fynerisor/scene/render"
 	renderbuiltin "github.com/uidbz/fynerisor/scene/render/builtin"
 )
@@ -145,7 +147,29 @@ func (p *BrowserEditorProvider) Open(page *browser.Page, br *browser.Browser) fy
 		Navigator: browserNav{br},
 		Opener:    browserOpener{},
 		Status:    br.SetStatus,
-		OnSaved:   func(doc *scene.Document) { p.app.saveSceneThumbnail(page.URL, doc) },
+		// A browser host can open the sidecar in the source pane or an
+		// editor. The reference host reports the target.
+		EditHandler: func(script, handler string) {
+			br.SetStatus("Edit " + handler + " in " + script)
+		},
+		BeforeSave: func(doc *scene.Document) (bool, error) {
+			// ApplySidecar names empty call handlers on every path. Remote
+			// sidecars are served by the host, not rewritten by this editor
+			// (ErrRemoteSidecar); a missing sidecar is not an error either.
+			rep, changed, err := handlers.ApplySidecar(doc, page.URL)
+			if err != nil && strings.HasPrefix(page.URL, "file:") &&
+				!errors.Is(err, os.ErrNotExist) && !errors.Is(err, handlers.ErrRemoteSidecar) {
+				return false, err
+			}
+			switch {
+			case len(rep.Warnings) > 0:
+				br.SetStatus("handlers: " + rep.Warnings[0])
+			case len(rep.Created) > 0 || len(rep.Converted) > 0:
+				br.SetStatus(fmt.Sprintf("handlers: %d created, %d converted", len(rep.Created), len(rep.Converted)))
+			}
+			return changed, nil
+		},
+		OnSaved: func(doc *scene.Document) { p.app.saveSceneThumbnail(page.URL, doc) },
 		OnClose: func(reload bool) {
 			p.app.editor = nil
 			br.CloseEditor(reload)

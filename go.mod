@@ -3,7 +3,7 @@ module github.com/uidbz/fynerisor
 go 1.27.2
 
 require (
-	fyne.io/fyne/v2 v2.8.2
+	fyne.io/fyne/v2 v2.8.3
 	github.com/deepnoodle-ai/risor/go/v3 v3.0.0-rc.3
 	github.com/deepnoodle-ai/risor/v2 v2.2.0
 	github.com/fsnotify/fsnotify v1.9.0
@@ -11,7 +11,7 @@ require (
 	github.com/lib/pq v1.10.9
 	github.com/mattn/go-sqlite3 v1.14.24
 	github.com/microsoft/go-mssqldb v1.8.0
-	github.com/uidbz/fyne-addons v0.1.2
+	github.com/uidbz/fyne-addons v0.1.4-0.20261113121242-20d000e59ca6
 	github.com/uidbz/tie v0.8.5
 	github.com/xo/dburl v0.24.2
 	github.com/xuri/excelize/v2 v2.10.1

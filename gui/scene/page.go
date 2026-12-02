@@ -3,6 +3,8 @@ package scene
 import (
 	"context"
 	"fmt"
+	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -19,6 +21,7 @@ import (
 	"github.com/uidbz/fynerisor/gui/objattrs"
 	"github.com/uidbz/fynerisor/gui/vmexec"
 	risorwidget "github.com/uidbz/fynerisor/gui/widget"
+	"github.com/uidbz/fynerisor/internal/convert"
 	scenedoc "github.com/uidbz/fynerisor/scene"
 	"github.com/uidbz/fynerisor/scene/render"
 )
@@ -38,6 +41,18 @@ type Page struct {
 	handlers map[string]*vmexec.Callback
 	pending  []pendingCall
 	bound    bool
+
+	values   *vmexec.Callback
+	bindings []bindingProp
+	exprs    exprCache
+}
+
+// bindingProp is one scene property whose string contains ${...}.
+type bindingProp struct {
+	node string
+	prop string
+	segs []segment
+	kind scenedoc.PropKind
 }
 
 type pendingCall struct {
@@ -89,7 +104,7 @@ func (p *Page) Call(handler string, evt map[string]any) bool {
 		return false
 	}
 	p.mu.Unlock()
-	cb.Fire(objectFromAny(evt))
+	cb.FireThen(func(ctx context.Context) { p.refreshBindings(ctx) }, objectFromAny(evt))
 	return true
 }
 
@@ -101,20 +116,156 @@ func (p *Page) bind(ctx context.Context, m *object.Map) error {
 		if err != nil {
 			return err
 		}
+		// Handler failures must be visible: GUI builds have no stderr, and a
+		// dead button with no message is how the platepilot silent-failure
+		// bug shipped. fail logs to the run's sink and shows the status.
+		label := "handler " + name
+		cb.OnError(func(err error) { p.fail(ctx, cb, label, err) })
 		p.handlers[name] = cb
 	}
 	p.bound = true
 	for _, call := range p.pending {
 		if cb, ok := p.handlers[call.handler]; ok {
-			cb.Fire(objectFromAny(call.evt))
+			cb.FireThen(func(ctx context.Context) { p.refreshBindings(ctx) }, objectFromAny(call.evt))
 			continue
 		}
-		if p.cfg.Status != nil {
-			p.cfg.Status(fmt.Sprintf("page.Bind: no handler %q for a buffered action", call.handler))
-		}
+		p.fail(ctx, nil, "page.Bind", fmt.Errorf("no handler %q for a buffered action", call.handler))
 	}
 	p.pending = nil
 	return nil
+}
+
+// BindValues registers the values closure for ${...} properties. The closure
+// returns a map; after every page handler (and on registration) the page
+// re-evaluates every property template and applies it with RuntimeSet.
+func (p *Page) BindValues(ctx context.Context, fn object.Object) error {
+	cb, err := vmexec.NewCallback(ctx, "page.BindValues", fn)
+	if err != nil {
+		return err
+	}
+	p.scanBindings()
+	p.mu.Lock()
+	p.values = cb
+	p.mu.Unlock()
+	p.refreshBindings(ctx)
+	return nil
+}
+
+// RefreshBindings re-evaluates the values closure and applies every binding.
+func (p *Page) RefreshBindings(ctx context.Context) {
+	p.refreshBindings(ctx)
+}
+
+func (p *Page) scanBindings() {
+	var out []bindingProp
+	doc := p.view.Doc()
+	doc.Walk(func(n *scenedoc.Node) bool {
+		spec, ok := p.view.Registry().Spec(n.Type)
+		if !ok {
+			return true
+		}
+		kinds := make(map[string]scenedoc.PropKind, len(spec.Props))
+		for _, ps := range spec.Props {
+			kinds[ps.Name] = ps.Kind
+		}
+		for prop, raw := range n.Props {
+			str, ok := raw.(string)
+			if !ok || !strings.Contains(str, "${") {
+				continue
+			}
+			segs := parseTemplate(str)
+			if !slices.ContainsFunc(segs, func(s segment) bool { return s.expr }) {
+				continue
+			}
+			out = append(out, bindingProp{node: n.ID, prop: prop, segs: segs, kind: kinds[prop]})
+		}
+		return true
+	})
+	p.mu.Lock()
+	p.bindings = out
+	p.mu.Unlock()
+}
+
+func (p *Page) refreshBindings(ctx context.Context) {
+	p.mu.Lock()
+	cb := p.values
+	binds := append([]bindingProp(nil), p.bindings...)
+	p.mu.Unlock()
+	if cb == nil || len(binds) == 0 {
+		return
+	}
+	obj, err := cb.Call()
+	if err != nil {
+		p.fail(ctx, cb, "page.BindValues", err)
+		return
+	}
+	m, ok := obj.(*object.Map)
+	if !ok {
+		p.fail(ctx, cb, "page.BindValues", fmt.Errorf("page.BindValues must return a map, got %s", obj.Type()))
+		return
+	}
+	vals := make(map[string]any, len(m.Value()))
+	for k, v := range m.Value() {
+		gv, err := convert.ToGo(v)
+		if err != nil {
+			p.fail(ctx, cb, "page.BindValues", fmt.Errorf("page.BindValues[%s]: %w", k, err))
+			continue
+		}
+		vals[k] = gv
+	}
+	// One update per node, so all of a node's bound props are applied
+	// together (render.View keeps them as runtime props).
+	var order []string
+	updates := make(map[string]map[string]any)
+	env := newBindEnv(vals)
+	for _, b := range binds {
+		v, err := p.exprs.resolve(ctx, b.segs, b.kind, env)
+		if err != nil {
+			p.fail(ctx, cb, "page.BindValues", fmt.Errorf("binding %s.%s: %w", b.node, b.prop, err))
+			continue
+		}
+		if updates[b.node] == nil {
+			updates[b.node] = make(map[string]any)
+			order = append(order, b.node)
+		}
+		updates[b.node][b.prop] = v
+	}
+	if len(order) == 0 {
+		return
+	}
+	_ = guithread.DoAndWaitContext(ctx, func() {
+		for _, id := range order {
+			p.view.RuntimeSetProps(id, updates[id])
+		}
+	})
+}
+
+// fail surfaces a script-side failure. It always goes to the run's error
+// sink (the window's stderr or error handler; process stderr without a run),
+// so console builds keep a full log even when the host has a status line,
+// and hosts without Config.Status still see it. When Status is set it also
+// gets the first line, since a status bar shows one line and panics carry a
+// multi-line stack trace. cb, when non-nil, names the failing callback in
+// the log. Quiet errors (VM busy, stopped run) are dropped.
+func (p *Page) fail(ctx context.Context, cb *vmexec.Callback, what string, err error) {
+	if err == nil || vmexec.Quiet(err) {
+		return
+	}
+	switch run := vmexec.FromContext(ctx); {
+	case cb != nil:
+		cb.Report(err)
+	case run != nil:
+		run.Report(what, err)
+	case ctx == nil || ctx.Err() == nil:
+		fmt.Fprintf(os.Stderr, "fynerisor: %s: %v\n", what, err)
+	}
+	if p.cfg.Status != nil {
+		msg := err.Error()
+		if i := strings.IndexAny(msg, "\r\n"); i >= 0 {
+			msg = msg[:i]
+		}
+		p.cfg.Status(what + ": " + msg)
+	}
 }
 
 var pageAttrs = objattrs.Register(string(PageType), object.NewAttrRegistry[*Page](string(PageType)))
@@ -143,6 +294,22 @@ func init() {
 			}
 			return n, nil
 		})
+	pageAttrs.Define("BindValues").
+		Doc("Register a values closure for ${...} scene properties; it runs after every page.Bind handler and node.On listener. Example: page.BindValues(() => ({count})).").
+		Arg("values").Returns("nil").
+		Impl(func(p *Page, ctx context.Context, args ...object.Object) (object.Object, error) {
+			if len(args) != 1 {
+				return nil, object.Errorf("page.BindValues: expected 1 argument, got %d", len(args))
+			}
+			return object.Nil, p.BindValues(ctx, args[0])
+		})
+	pageAttrs.Define("RefreshBindings").
+		Doc("Re-evaluate the values closure and apply all ${...} properties now.").
+		Returns("nil").
+		Impl(func(p *Page, ctx context.Context, _ ...object.Object) (object.Object, error) {
+			p.RefreshBindings(ctx)
+			return object.Nil, nil
+		})
 	pageAttrs.Define("Find").
 		Doc("Return node handles matching a map filter: page.Find({type: \"hotspot\"}).").
 		Arg("filter").Returns("list").
@@ -169,7 +336,7 @@ func init() {
 			return object.NewList(out), nil
 		})
 	pageAttrs.Define("Bind").
-		Doc("Register named handlers for declarative call actions: page.Bind({toggleMusic: (evt) => {...}}).").
+		Doc("Register named handlers for declarative call actions; with let on_door_tapped = (evt) => {...}, call page.Bind({on_door_tapped}).").
 		Arg("handlers").Returns("nil").
 		Impl(func(p *Page, ctx context.Context, args ...object.Object) (object.Object, error) {
 			m, ok := args[0].(*object.Map)
@@ -419,6 +586,85 @@ func init() {
 			}
 			return object.Nil, nil
 		})
+	nodeAttrs.Define("SetRows").
+		Doc("Replace the rows of a table node: a list of rows, each a list with one entry per column.").
+		Arg("rows").Returns("nil").
+		Impl(func(n *Node, ctx context.Context, args ...object.Object) (object.Object, error) {
+			rows, err := stringRows(goFromObject(args[0]))
+			if err != nil {
+				return nil, fmt.Errorf("scene.Node.SetRows: %w", err)
+			}
+			var ok bool
+			err = guithread.DoAndWaitContext(ctx, func() {
+				if l, found := n.page.view.Live(n.id); found {
+					if rm, is := render.RowModelOf(l); is {
+						rm.SetRows(rows)
+						ok = true
+					}
+				}
+			})
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, object.Errorf("scene.Node.SetRows: node %q is not a table", n.id)
+			}
+			return object.Nil, nil
+		})
+	nodeAttrs.Define("SetCell").
+		Doc("Set one cell of a table node (0-based row and column).").
+		Args("row", "col", "value").Returns("nil").
+		Impl(func(n *Node, ctx context.Context, args ...object.Object) (object.Object, error) {
+			row, err := object.AsInt(args[0])
+			if err != nil {
+				return nil, err
+			}
+			col, err := object.AsInt(args[1])
+			if err != nil {
+				return nil, err
+			}
+			value := fmt.Sprint(goFromObject(args[2]))
+			var ok bool
+			err = guithread.DoAndWaitContext(ctx, func() {
+				if l, found := n.page.view.Live(n.id); found {
+					if rm, is := render.RowModelOf(l); is {
+						ok = rm.SetCell(int(row), int(col), value)
+					}
+				}
+			})
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, object.Errorf("scene.Node.SetCell: (%d,%d) out of range on %q or not a table", row, col, n.id)
+			}
+			return object.Nil, nil
+		})
+	nodeAttrs.Define("Append").
+		Doc("Append a line to a log node (trailing newline optional).").
+		Arg("text").Returns("nil").
+		Impl(func(n *Node, ctx context.Context, args ...object.Object) (object.Object, error) {
+			text, err := object.AsString(args[0])
+			if err != nil {
+				return nil, err
+			}
+			var ok bool
+			err = guithread.DoAndWaitContext(ctx, func() {
+				if l, found := n.page.view.Live(n.id); found {
+					if a, is := render.AppenderOf(l); is {
+						a.AppendText(text)
+						ok = true
+					}
+				}
+			})
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, object.Errorf("scene.Node.Append: node %q is not a log", n.id)
+			}
+			return object.Nil, nil
+		})
 	nodeAttrs.Define("SetPlace").
 		Doc("Change a node's placement at runtime. Keys: x, y, w, h, minW, minH, slot, title, icon.").
 		Arg("place").Returns("nil").
@@ -476,8 +722,10 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
+			label := "listener " + n.id + "." + event
+			cb.OnError(func(err error) { n.page.fail(ctx, cb, label, err) })
 			off := n.page.view.On(n.id, event, func(evt map[string]any) {
-				cb.Fire(objectFromAny(evt))
+				cb.FireThen(func(ctx context.Context) { n.page.refreshBindings(ctx) }, objectFromAny(evt))
 			})
 			n.mu.Lock()
 			if n.listeners == nil {
@@ -744,4 +992,29 @@ func sortedKeys(m map[string]any) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// stringRows converts a goFromObject result (list of lists) into table
+// rows; scalars are rendered with fmt.Sprint so numbers arrive as text.
+func stringRows(v any) ([][]string, error) {
+	list, ok := v.([]any)
+	if !ok {
+		if v == nil {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("expected a list of rows, got %T", v)
+	}
+	rows := make([][]string, 0, len(list))
+	for i, r := range list {
+		cells, ok := r.([]any)
+		if !ok {
+			return nil, fmt.Errorf("row %d is not a list", i)
+		}
+		row := make([]string, len(cells))
+		for j, c := range cells {
+			row[j] = fmt.Sprint(c)
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
 }

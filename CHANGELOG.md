@@ -1,5 +1,115 @@
 # Changelog
 
+## [Unreleased]
+
+### Dependencies
+
+- Fyne v2.8.3 (from v2.8.2): draggable scroll-bar gutter, Form validity
+  fix, Table header-row keyboard navigation, Markdown line breaks and panic
+  fixes, multiline Entry scroll fixes, text/scroll performance.
+
+### Added
+
+- **Scene form submit row.** `form` accepts `submit-text`/`cancel-text`;
+  when set, the form shows Fyne's own standard submit/cancel button row
+  (natural width, bottom of the form) and emits `submitted`/`cancelled`
+  events — the conventional form-submit placement without a hand-placed
+  button. (Supersedes the short-lived `submit` component from 1a007a3.)
+- **Save-time handler rewrite.** `designer.Options.BeforeSave` runs before
+  validation/encoding; the CLI designer and the reference browser host use
+  `scene/handlers.ApplySidecar` to rewrite local sidecars and include any
+  handler-name changes in the same save. Remote sidecars are skipped.
+- **Designer handler actions.** The inspector's Events section gains
+  “+ handler” and “Edit handler”. They create the `on_<node>_<event>` call
+  action and invoke `designer.Options.EditHandler(script, handler)`; hosts
+  open the sidecar in their editor or source pane. See docs/DESIGNER.md.
+- **Scene property bindings.** A sidecar can register
+  `page.BindValues(() => ({count}))`; scene props such as `"text": "${count}"`
+  re-evaluate after every handler, so handlers change state instead of calling
+  `SetText`. Exact placeholders keep their raw type for number/bool props;
+  `page.RefreshBindings()` forces an update. See docs/HANDLERS.md#bindings.
+- **Scene handler convention and `fynerisor handlers`.** Sidecar scripts use
+  standalone `on_<node>_<event>` functions and one `page.Bind({...})` section
+  at the bottom. `scene/handlers` moves inline `page.Bind` functions out,
+  names empty `call` actions, and creates missing stubs; `fynerisor handlers
+  [-write] page.scene.json` runs the pass. See docs/HANDLERS.md.
+- `strings.trim_space(s)`; `strings.trim(s)` with one argument trims
+  whitespace (the strict two-argument form silently killed whole GUI event
+  handlers over a bare `trim(s)` call).
+- `scene/handlers`: `NameFor` (collision-free handler names), `IsIdent`,
+  and `WriteFile` (atomic write, mode kept).
+- `render.View.RuntimeSetProps`; scene `cellTapped` events carry `dataRow`,
+  the absolute row for `SetCell` (stable through paging, filter and sort);
+  `tablewidget.SetPageSize`, `TableCell.RowID()`.
+- Binding expressions see Risor's builtins (`${len(items)}`) and may contain
+  braces; compiled expressions are cached.
+
+### Changed
+
+- `designer.Options.BeforeSave` runs on a copy of the document; changes to
+  node `on` fields are applied as one undoable History step, any other change
+  aborts the save (#62).
+- `scene/handlers` edits `page.Bind` sections in place (comments and order
+  are kept; an unchanged script round-trips byte for byte) instead of
+  regenerating them; a sidecar that does not parse is left unchanged with a
+  warning and no longer blocks saving the scene (#61, #62).
+- Spawned console children (`exec` module, `os.exec`, `os.open_browser`) get
+  `CREATE_NO_WINDOW` on Windows GUI hosts instead of `HideWindow`, which also
+  hid GUI programs launched through `exec` (#67).
+- Handler, `node.On` listener and binding errors always reach the run's error
+  log; `Config.Status` additionally gets their first line. `Config.Status`
+  must be goroutine-safe (#66).
+
+### Fixed
+
+- **Data loss:** converting inline `page.Bind` handlers (the documented
+  migration path, also run on every designer/browser save) deleted handler
+  bodies whose name a `call` action referenced (#60).
+- Non-identifier `page.Bind` keys and handler names produced unparsable
+  scripts; quoted/template keys lost their key; `function`/`const`/multi-var
+  declarations got duplicate stubs; handler names could collide
+  (`HTTPDone` was `h_t_t_p_done`); raw strings were dedented; CRLF files got
+  mixed line endings; "+ handler" appended duplicate call actions (#61, #62).
+- Two `${}` bindings on one node clobbered each other, and runtime values
+  were lost on rebuild; changing a table's `title`/`pageSize` wiped its rows;
+  typing into an entry with a bound placeholder lost the text (#63).
+- Scene table panicked when rows shrank while on a later page; `cellTapped`
+  reported the wrong text on page 2+ and after filter/sort; short rows
+  shifted cells; form field label/help changes never reached the form; log
+  ignored `maxLines` changes and added a blank row for a trailing newline (#64).
+- `BarChart.AddHLine` lost its validation errors off the UI thread (#65).
+- The scene form `submit-text`/`cancel-text` props apply at initial build.
+- `vmexec.FireThen` re-checks cancellation on the run-less path; data race in
+  the handler-error test (#66).
+- The risor canary CI job tested the pinned v2.2.0 tag instead of the `v2`
+  branch head (#68).
+- `core.Version` was still 0.15.5 on v0.16.0..v0.17.0 (#68).
+
+## [0.17.0] - 2026-11-13
+
+### Fixed
+
+- File dialog lifecycle no longer races the picker's deferred-focus timers
+  with overlay dismissal (uidbz/fyne-addons kdefilepicker: destroyed flag
+  is now atomic and a dedicated mutex serializes the timers' canvas
+  operations against Dismiss). `go test -race ./gui/dialog/` is clean.
+
+### Added
+
+- **Scene data components: `form`, `field`, `table`, `log`.** The document
+  layer can now express the interactive data-tool page, not just
+  point-and-click pages. `form` renders its `field` children as one Fyne
+  form (aligned labels; a bare child degrades to an unlabeled row).
+  `table` wraps the same `TableWidget` the classic widget API uses — title,
+  filter, sorting, paging — declares `columns` and is fed by page scripts
+  (`node.SetRows`, `node.SetCell`); tapping a cell emits `cellTapped`.
+  `log` mirrors the script-built log and takes `node.Append(text)`.
+  Feeding happens through the new optional `render.RowModel` /
+  `render.Appender` capabilities (`RowModelOf`/`AppenderOf` unwrap the
+  style/hint wrappers), keeping the script node API narrow by design
+  (docs/DIRECTION.md complexity budget). Designer palette gained a "Data"
+  category; see docs/CONVERGENCE.md M1.
+
 ## [0.16.1] - 2026-11-06
 
 ### Added

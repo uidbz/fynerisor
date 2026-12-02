@@ -18,7 +18,10 @@ Risor language bindings for the Fyne GUI framework.
 - [Non-GUI Usage](#non-gui-usage)
 - [Global Objects](#global-objects)
 - [Scenes and the designer](SCENES.md)
+- [Scene handlers and the editor convention](HANDLERS.md)
 - [Scene designer guide](DESIGNER.md)
+- [Direction: documents + scripts, one model](DIRECTION.md)
+- [Convergence plan](CONVERGENCE.md)
 - [Widgets](#widgets)
   - [Button](#button)
   - [Label](#label)
@@ -84,7 +87,7 @@ fynerisor enables building cross-platform desktop applications using Risor scrip
 
 ## Version
 
-**Current Version**: 0.15.5
+**Current Version**: 0.17.0
 **Risor Compatibility**: v2.2+ (arrow functions required)  
 **Fyne Compatibility**: v2.8+
 
@@ -1075,11 +1078,18 @@ Enable with `gui.WithStrings()`:
 
 ```js
 strings.replace_all(str, old, new)
+strings.trim(str)                              // Trim whitespace (same as trim_space)
+strings.trim(str, cutset)                      // Trim any of the chars in cutset from both ends
+strings.trim_space(str)
 strings.trim_prefix(str, prefix)
-strings.split(str, sep)
+strings.trim_suffix(str, suffix)
+strings.split(str, sep)                        // List of strings
 strings.join(list, sep)
 strings.to_lower(str)
 strings.to_upper(str)
+strings.contains(str, substr)                  // Bool
+strings.has_prefix(str, prefix)                // Bool
+strings.has_suffix(str, suffix)                // Bool
 ```
 
 ### Filepath Module
@@ -1102,6 +1112,7 @@ subcommands (issue #43) plus a shorthand that defaults to `run`:
 fynerisor run     [flags] script.risor [args...]   # run (GUI runtime)
 fynerisor check           script.risor...          # compile only, no execute
 fynerisor analyze [--json] script.risor            # requirements + imports
+fynerisor handlers [-write] page.scene.json         # scene handler convention
 fynerisor                 script.risor [args...]   # alias for `run`
 ```
 
@@ -1169,6 +1180,8 @@ the designer edits them in place. A data-only scene runs no code at all.
 
 - [SCENES.md](SCENES.md) — format, placement/scaling, components, actions,
   scripting, assets, stores, tie-browser storage model and security.
+- [HANDLERS.md](HANDLERS.md) — standalone `on_<node>_<event>` handlers and the
+  bottom `page.Bind({...})` section.
 - [DESIGNER.md](DESIGNER.md) — gestures, inspector, outline, snapping, undo,
   saving, the overlay architecture, embedding the editor and the current
   roadmap.
@@ -1178,6 +1191,7 @@ the designer edits them in place. A data-only scene runs no code at all.
 ```sh
 fynerisor check page.scene.json
 fynerisor scene page.scene.json
+fynerisor handlers -write page.scene.json   # standalone handlers + bindings
 fynerisor-designer page.scene.json
 ```
 
