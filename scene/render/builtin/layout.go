@@ -579,7 +579,7 @@ type splitLive struct {
 }
 
 func newSplit(horizontal bool) func(*render.BuildContext, *scene.Node) (render.Live, error) {
-	return func(*render.BuildContext, *scene.Node) (render.Live, error) {
+	return func(_ *render.BuildContext, n *scene.Node) (render.Live, error) {
 		emptyL := canvas.NewRectangle(render.Color("#00000000", nil))
 		emptyT := canvas.NewRectangle(render.Color("#00000000", nil))
 		var sp *container.Split
@@ -588,26 +588,29 @@ func newSplit(horizontal bool) func(*render.BuildContext, *scene.Node) (render.L
 		} else {
 			sp = container.NewVSplit(emptyL, emptyT)
 		}
+		// The initial offset must be applied here too: the build path does
+		// not run Update, so a doc-declared offset would otherwise only
+		// take effect once the property is edited at runtime.
+		sp.Offset = splitOffset(n)
 		return &splitLive{split: sp, emptyL: emptyL, emptyT: emptyT}, nil
 	}
 }
 
-func (l *splitLive) Object() fyne.CanvasObject { return l.split }
-
-func (l *splitLive) Update(n *scene.Node, _ scene.Fields) error {
+// splitOffset reads and clamps the offset prop.
+func splitOffset(n *scene.Node) float64 {
 	off := 0.5
 	if v, ok := n.Prop("offset"); ok {
 		if f, ok := v.(float64); ok {
 			off = f
 		}
 	}
-	if off < 0.02 {
-		off = 0.02
-	}
-	if off > 0.98 {
-		off = 0.98
-	}
-	l.split.SetOffset(off)
+	return min(max(off, 0.02), 0.98)
+}
+
+func (l *splitLive) Object() fyne.CanvasObject { return l.split }
+
+func (l *splitLive) Update(n *scene.Node, _ scene.Fields) error {
+	l.split.SetOffset(splitOffset(n))
 	return nil
 }
 
