@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/uidbz/fynerisor/gui/widget/tablewidget"
+	"github.com/uidbz/fynerisor/scene"
 	"github.com/uidbz/fynerisor/scene/render"
 )
 
@@ -22,10 +23,14 @@ type tableFixture struct {
 }
 
 func newTableFixture(t *testing.T) *tableFixture {
+	return newTableFixtureDoc(t, dataDoc())
+}
+
+func newTableFixtureDoc(t *testing.T, doc *scene.Document) *tableFixture {
 	t.Helper()
 	a := test.NewApp()
 	t.Cleanup(a.Quit)
-	v := render.NewView(dataDoc(), render.Options{Registry: NewRegistry()})
+	v := render.NewView(doc, render.Options{Registry: NewRegistry()})
 	w := test.NewWindow(v)
 	t.Cleanup(w.Close)
 	w.Resize(fyne.NewSize(1000, 700))
@@ -93,6 +98,23 @@ func (f *tableFixture) tapCell(row, col int) map[string]any {
 		}
 	}
 	f.t.Fatalf("no visible cell (%d,%d)", row, col)
+	return nil
+}
+
+// tapButton taps the first visible button cell displaying text.
+func (f *tableFixture) tapButton(text string) map[string]any {
+	f.t.Helper()
+	for _, o := range f.objects() {
+		if b, ok := o.(*widget.Button); ok && b.Visible() && b.Text == text {
+			before := len(f.taps)
+			test.Tap(b)
+			if len(f.taps) != before+1 {
+				f.t.Fatalf("button %q tap emitted %d events", text, len(f.taps)-before)
+			}
+			return f.taps[len(f.taps)-1]
+		}
+	}
+	f.t.Fatalf("no visible button %q", text)
 	return nil
 }
 
@@ -213,4 +235,74 @@ func TestTableShortRowsStayAligned(t *testing.T) {
 	if td.RowCount() != 3 || td.Get(1, 1) != "" || td.Get(1, 2) != "e" {
 		t.Fatalf("column B = %q %q %q", td.Get(1, 0), td.Get(1, 1), td.Get(1, 2))
 	}
+}
+
+// columnWidths sets real column widths on the underlying table.
+func TestTableColumnWidthsProp(t *testing.T) {
+	doc := dataDoc()
+	doc.Root.Children[0].Props["columnWidths"] = []any{"70", "200"}
+	f := newTableFixtureDoc(t, doc)
+	f.tl.SetRows(rows(3))
+	ft := f.tl.tw.GetFlexTable()
+	if w := ft.ColumnWidth(0); w != 70 {
+		t.Errorf("column 0 width = %v, want 70", w)
+	}
+	if w := ft.ColumnWidth(1); w != 200 {
+		t.Errorf("column 1 width = %v, want 200", w)
+	}
+}
+
+// buttonColumns renders those columns as real buttons whose taps emit the
+// same cellTapped event (column/text/dataRow) a text-cell tap would —
+// across paging and filtering — while "-" cells are disabled.
+func TestTableButtonColumns(t *testing.T) {
+	doc := dataDoc()
+	doc.Root.Children[0].Props["buttonColumns"] = []any{"B"}
+	f := newTableFixtureDoc(t, doc)
+	f.tl.SetRows(rows(25))
+
+	got := f.tapButton("w0")
+	if got["column"] != "B" || got["text"] != "w0" || got["dataRow"] != 0 {
+		t.Fatalf("button tap = %v", got)
+	}
+
+	// Column A stays text: its cells are labels, not buttons.
+	for _, o := range f.objects() {
+		if b, ok := o.(*widget.Button); ok && b.Visible() && b.Text == "v0" {
+			t.Fatal("column A rendered as a button")
+		}
+	}
+
+	test.Tap(f.button(theme.NavigateNextIcon()))
+	if got = f.tapButton("w10"); got["dataRow"] != 10 {
+		t.Fatalf("page 2 button tap = %v, want dataRow 10", got)
+	}
+
+	// Filtering re-binds the buttons: displayed row 0 is source row 15.
+	var filter *widget.Entry
+	for _, o := range f.objects() {
+		if e, ok := o.(*widget.Entry); ok && e.PlaceHolder == "Filter in page" {
+			filter = e
+		}
+	}
+	if filter == nil {
+		t.Fatal("no filter entry")
+	}
+	test.Type(filter, "v15")
+	if got = f.tapButton("w15"); got["dataRow"] != 15 || got["text"] != "w15" {
+		t.Fatalf("filtered button tap = %v, want dataRow 15 text w15", got)
+	}
+
+	// "-" means the action does not apply: the button shows it disabled.
+	filter.SetText("")
+	f.tl.SetRows([][]string{{"a", "-"}})
+	for _, o := range f.objects() {
+		if b, ok := o.(*widget.Button); ok && b.Visible() && b.Text == "-" {
+			if !b.Disabled() {
+				t.Error(`"-" button is enabled, want disabled`)
+			}
+			return
+		}
+	}
+	t.Fatal(`no visible "-" button`)
 }

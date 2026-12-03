@@ -377,6 +377,8 @@ func Specs() []scene.ComponentSpec {
 				p("title", "Title", "Content", scene.PropString, ""),
 				p("columns", "Columns", "Data", scene.PropOptions, nil),
 				num("pageSize", "Rows per page", "Data", 10, 1, 1000),
+				p("columnWidths", "Column widths", "Data", scene.PropOptions, nil),
+				p("buttonColumns", "Button columns", "Data", scene.PropOptions, nil),
 			},
 			Events: []scene.EventSpec{ev("cellTapped", "A cell was tapped; evt fields: text (the displayed cell), column, row and col (displayed position on the current page) and dataRow (index into the SetRows rows, for node.SetCell; it follows filtering and sorting).")},
 		},
