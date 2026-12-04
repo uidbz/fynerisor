@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -95,6 +96,62 @@ func labelOf(t *testing.T, page *scene3.Page, id string) *widget.Label {
 		t.Fatalf("%q is a %T, not a label", id, obj)
 	}
 	return l
+}
+
+// bootDriver delays the queued GUI handoff (DoFromGoroutine wait=true) on a
+// gate: the state of a booting app whose event loop does not drain its main
+// queue until Run begins. bootApp swaps it in as the current app's driver.
+type bootDriver struct {
+	fyne.Driver
+	gate chan struct{}
+}
+
+func (d *bootDriver) DoFromGoroutine(f func(), wait bool) {
+	// A loop that has not started drains NOTHING: every queued function,
+	// wait or not, sits in the main queue until Run begins.
+	<-d.gate
+	d.Driver.DoFromGoroutine(f, wait)
+}
+
+type bootApp struct {
+	fyne.App
+	drv *bootDriver
+}
+
+func (a *bootApp) Driver() fyne.Driver { return a.drv }
+
+// TestApplySurvivesBootWindowHandoff pins the startup fix: a dispatch that
+// arrives while the GUI thread has not started draining (a goto boot script
+// opening a fleet page before app.Run — lars3's first table) must block in
+// the handoff, not lose the answers to a per-event ctx deadline. The old
+// code bounded the wait with the caller's ctx and the page sat at its
+// initial "loading" text until the user poked it.
+func TestApplySurvivesBootWindowHandoff(t *testing.T) {
+	a := test.NewApp()
+	defer a.Quit()
+	base := fyne.CurrentApp()
+	gate := make(chan struct{})
+	fyne.SetCurrentApp(&bootApp{App: base, drv: &bootDriver{Driver: base.Driver(), gate: gate}})
+	defer fyne.SetCurrentApp(base)
+
+	page, st := newCounter(t)
+
+	// A host bridge worker: off the GUI thread, on its own wall-clock ctx.
+	// The ctx bounds the handler run; it must never kill the handoff wait.
+	errCh := make(chan error, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		errCh <- page.Dispatch(ctx, "onTap", map[string]any{"kind": "tapped", "node": "inc"})
+	}()
+	time.Sleep(150 * time.Millisecond) // "Run" begins: the queue drains
+	close(gate)
+	if err := <-errCh; err != nil {
+		t.Fatalf("Dispatch during boot window: %v (status %v)", err, st.all())
+	}
+	if got := labelOf(t, page, "title").Text; got != "Count: 1" {
+		t.Errorf("label = %q after boot-window dispatch, want Count: 1", got)
+	}
 }
 
 // TestCounterPage is the M0 spike: env + compile + init run + direct dispatch

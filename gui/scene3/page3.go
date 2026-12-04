@@ -218,10 +218,20 @@ func (p *Page) Dispatch(ctx context.Context, handler string, ev map[string]any) 
 	// GUI thread, exactly like the M2 handle methods. (The test driver
 	// inlines cross-thread Do calls onto the caller, so test behavior is
 	// unchanged.)
-	if err := guiWait(ctx, func() {
+	//
+	// The handoff waits on the PAGE context, not the per-event one: the
+	// deadline bounds handler execution, never the wait for the GUI thread.
+	// A booting glfw app has not started its event loop yet, so an apply
+	// queued during boot sits in the main queue until Run begins — a
+	// first-load answer dispatched then must survive that wait, or the
+	// page stays at its initial text until the user pokes it.
+	if err := guiWait(p.dctx, func() {
 		p.state = state
 		p.applyActions(actions)
 	}); err != nil {
+		if p.dctx.Err() != nil {
+			return ErrPoisoned // closed mid-wait: same discard as above
+		}
 		return err
 	}
 	return nil
