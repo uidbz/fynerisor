@@ -162,7 +162,7 @@ func Specs() []scene.ComponentSpec {
 				p("italic", "Italic", "Look", scene.PropBool, false),
 				p("mono", "Monospace", "Look", scene.PropBool, false),
 				enum("align", "Alignment", "Layout", "left", "left", "center", "right"),
-				enum("wrap", "Wrapping", "Layout", "word", "off", "word", "break"),
+				enum("wrap", "Wrapping", "Layout", "off", "off", "word", "break"),
 				enum("truncation", "Truncation", "Layout", "off", "off", "ellipsis"),
 			},
 		},

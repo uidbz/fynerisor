@@ -25,7 +25,10 @@ func newLabel(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 			Monospace: bc.Bool(n, "mono", false),
 		}
 		l.Alignment = render.TextAlign(bc.Str(n, "align", "left"))
-		l.Wrapping = render.TextWrap(bc.Str(n, "wrap", "word"))
+		// Default no wrapping, like classic widget labels: a WRAPPED fyne
+		// label reports a one-character MinSize, which collapses its slot
+		// inside box/border layouts and lets neighbours draw over it.
+		l.Wrapping = render.TextWrap(bc.Str(n, "wrap", "off"))
 		l.Truncation = render.TextTruncate(bc.Str(n, "truncation", "off"))
 		l.Refresh()
 	}
