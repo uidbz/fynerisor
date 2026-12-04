@@ -153,7 +153,15 @@ func (p *Page) State() any {
 }
 
 // Init runs the "init" entry point when the script exports one, conforming
-// the configured initial state and applying the resulting actions.
+// to the entry contract: it runs against the configured initial state and
+// applies the resulting actions. It BLOCKS on the page lock like any
+// Dispatch.
+//
+// A host that dispatches from other goroutines (a bridge answering host
+// work) must therefore not call Init from its GUI thread: a worker holding
+// the page lock waits for the GUI queue to drain, and the GUI thread
+// cannot drain while it sits inside Init — deadlock. Under Fyne this means:
+// navigate callbacks that open a page start Init on their own goroutine.
 func (p *Page) Init(ctx context.Context) error {
 	if _, ok := p.entryParams["init"]; !ok {
 		return nil
