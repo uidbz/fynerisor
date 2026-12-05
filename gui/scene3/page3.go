@@ -434,13 +434,9 @@ func convertEvent(evt map[string]any) map[string]any {
 			out["value"] = ""
 		}
 	case "shortcut":
-		if k, ok := evt["key"].(string); ok {
-			out["key"] = k
-		}
+		out["key"], _ = evt["key"].(string)
 	case "timer":
-		if name, ok := evt["name"].(string); ok {
-			out["name"] = name
-		}
+		out["name"], _ = evt["name"].(string)
 	}
 	return out
 }
