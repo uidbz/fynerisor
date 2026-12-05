@@ -89,6 +89,23 @@ export const rename = (doc: Doc, state: State): Outcome => {
   ({state: state, actions: [{do: "status", text:
     n.name() + "|" + string(len(page().find({name: "Renamed"})))}]})
 };
+
+export const onDyn = (doc: Doc, state: State, ev: Event): Outcome => ({
+  state: state,
+  actions: [{do: "status", text: "dynamic:" + string(ev.kind)}]
+});
+
+export const arm = (doc: Doc, state: State): Outcome => {
+  const go = node("go");
+  const reg = go.on("tapped", "onDyn");
+  ({state: state, actions: []})
+};
+
+export const disarm = (doc: Doc, state: State): Outcome => {
+  const go = node("go");
+  const un = go.off("tapped");
+  ({state: state, actions: []})
+};
 `
 
 type recordOpener struct {
@@ -228,5 +245,32 @@ func TestNodeHandleParity(t *testing.T) {
 	page.Flush()
 	if got := st.last(); got != "Renamed|1" {
 		t.Fatalf("rename status = %q, want the new name and a find hit", got)
+	}
+}
+
+// TestNamedDynamicListeners: node.on registers a named entry point, the
+// render view's listener queues it, and node.off removes it. No closure
+// crosses a run boundary.
+func TestNamedDynamicListeners(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	page, _, _, st := newParityPage(t)
+	page.Call("arm", map[string]any{"id": "root", "event": "tapped"})
+	page.Flush()
+
+	page.View().EmitEvent("go", "tapped", nil)
+	page.Flush()
+	if got := st.last(); got != "dynamic:tapped" {
+		t.Fatalf("dynamic listener status = %q, want dynamic:tapped (statuses %v)", got, st.all())
+	}
+
+	page.Call("disarm", map[string]any{"id": "root", "event": "tapped"})
+	page.Flush()
+	before := st.last()
+	page.View().EmitEvent("go", "tapped", nil)
+	page.Flush()
+	if got := st.last(); got != before {
+		t.Fatalf("listener still fired after off: %q -> %q", before, got)
 	}
 }

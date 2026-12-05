@@ -19,6 +19,9 @@ func docData(d *scenedoc.Document) map[string]any {
 	if d.Title != "" {
 		m["title"] = d.Title
 	}
+	if d.Script != "" {
+		m["script"] = d.Script
+	}
 	if len(d.Meta) > 0 {
 		meta := make(map[string]any, len(d.Meta))
 		for k, v := range d.Meta {
@@ -27,6 +30,13 @@ func docData(d *scenedoc.Document) map[string]any {
 		m["meta"] = meta
 	}
 	return m
+}
+
+// DocData converts a scene document to the v3 Doc value. Hosts exposing
+// scene.parse/scene.new use it to return a value conforming to the Doc type.
+// The result is a fresh snapshot; callers treat it as immutable.
+func DocData(d *scenedoc.Document) map[string]any {
+	return docData(d)
 }
 
 func nodeData(n *scenedoc.Node) map[string]any {

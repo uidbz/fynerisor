@@ -15,6 +15,9 @@
 // `call` action: a node's on: {tapped: [{do: "call", handler: "onTap"}]}
 // routes to the entry point named "onTap". Page implements render.Caller,
 // so scene documents and the designer keep their current event vocabulary.
+// A prop containing ${...} is a binding re-evaluated against host state after
+// every run, and node().on/off register named entry points dynamically (the
+// handler name is data; no script closure outlives a run).
 //
 // This is experimental: the v2 kernel (gui/scene) is unchanged and is the
 // supported path. scene3 imports github.com/deepnoodle-ai/risor/go/v3 under
@@ -29,7 +32,7 @@ package scene3
 // F17 recursive named types). The editor-only fields (on, locked) are
 // deliberately absent: behaviour wiring is the host's, not the program's.
 const DocTypeText = `{format: string, id?: string, title?: string,
-	meta?: map<string>, root: DocNode}`
+	script?: string, meta?: map<string>, root: DocNode}`
 
 // DocNodeTypeText is one scene node. Props values stay map<any>: per-component
 // prop typing is emitted with the component registry in a later milestone.

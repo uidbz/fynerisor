@@ -41,6 +41,19 @@ type Page struct {
 	state    any
 	docValue any
 
+	// ${...} property bindings, evaluated after every run against state.
+	// Guarded by mu; refreshBindings runs with it held.
+	bindings  []bindingProp
+	bindProgs map[string]*risor3.Program
+	bindErrs  map[string]error
+	bindSig   string
+
+	// Named dynamic listeners registered with node().on(): node -> event ->
+	// off funcs. listenMu is separate from mu because registration runs
+	// inside a run (mu held) and off may be called from any run.
+	listenMu  sync.Mutex
+	listeners map[string]map[string][]func()
+
 	// entryParams maps each exported entry point to its parameter names;
 	// the input record for CallRecord is built from them.
 	entryParams map[string][]string
@@ -118,8 +131,10 @@ func New(docBytes []byte, script string, cfg Config) (*Page, error) {
 		p.entryParams[e.Name] = names
 	}
 
+	reg := cfg.registry()
+	p.bindings = scanBindings(doc, reg)
 	p.view = render.NewView(doc, render.Options{
-		Registry:  cfg.registry(),
+		Registry:  reg,
 		Assets:    cfg.Assets,
 		Embed:     cfg.Embed,
 		Base:      cfg.Base,
@@ -163,10 +178,16 @@ func (p *Page) State() any {
 // cannot drain while it sits inside Init — deadlock. Under Fyne this means:
 // navigate callbacks that open a page start Init on their own goroutine.
 func (p *Page) Init(ctx context.Context) error {
-	if _, ok := p.entryParams["init"]; !ok {
-		return nil
+	if _, ok := p.entryParams["init"]; ok {
+		return p.Dispatch(ctx, "init", nil)
 	}
-	return p.Dispatch(ctx, "init", nil)
+	// No init entry point: still resolve ${...} props against the initial
+	// state, so a page script that only exports handlers renders its
+	// bindings before the first event.
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refreshBindings(ctx)
+	return nil
 }
 
 // Dispatch runs one event: handler entry point with {doc, state, ev}, then
@@ -242,6 +263,9 @@ func (p *Page) Dispatch(ctx context.Context, handler string, ev map[string]any) 
 		}
 		return err
 	}
+	// Bindings reflect the new state and run after explicit actions, matching
+	// the v2 kernel's refresh-after-handler order.
+	p.refreshBindings(p.dctx)
 	return nil
 }
 
@@ -356,6 +380,9 @@ func (p *Page) Close() {
 		close(p.closed)
 		p.dcancel()
 		p.drainPending()
+		p.listenMu.Lock()
+		p.listeners = nil
+		p.listenMu.Unlock()
 	})
 }
 

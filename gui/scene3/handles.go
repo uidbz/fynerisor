@@ -188,6 +188,46 @@ func nodeHandleMethods() map[string]risor3.Function {
 			}
 			return nil, nil
 		}},
+		"on": {Type: "(event: string, handler: string) => Node !", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			event, _ := args[1].(string)
+			handler, _ := args[2].(string)
+			if _, ok := h.page.entryParams[handler]; !ok {
+				return nil, fmt.Errorf("on: no such entry point %q", handler)
+			}
+			if _, ok := h.page.doc.Find(h.id); !ok {
+				return nil, errors.New("no such node: " + h.id)
+			}
+			off := h.page.view.On(h.id, event, func(evt map[string]any) {
+				// Queue the named entry point through the page's normal
+				// dispatch path; no script closure outlives the run.
+				h.page.Call(handler, evt)
+			})
+			h.page.listenMu.Lock()
+			if h.page.listeners == nil {
+				h.page.listeners = map[string]map[string][]func(){}
+			}
+			if h.page.listeners[h.id] == nil {
+				h.page.listeners[h.id] = map[string][]func(){}
+			}
+			h.page.listeners[h.id][event] = append(h.page.listeners[h.id][event], off)
+			h.page.listenMu.Unlock()
+			return h, nil
+		}},
+		"off": {Type: "(event: string) => Node !", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			event, _ := args[1].(string)
+			h.page.listenMu.Lock()
+			offs := h.page.listeners[h.id][event]
+			if h.page.listeners[h.id] != nil {
+				delete(h.page.listeners[h.id], event)
+			}
+			h.page.listenMu.Unlock()
+			for _, off := range offs {
+				off()
+			}
+			return h, nil
+		}},
 		"setName": {Type: "(name: string) => Node !", Impl: func(_ *risor3.Call, args []any) (any, error) {
 			h := args[0].(*nodeHandle)
 			n, ok := h.page.doc.Find(h.id)
