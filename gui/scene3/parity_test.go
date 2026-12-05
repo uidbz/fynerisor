@@ -74,6 +74,13 @@ export const mutate = (doc: Doc, state: State): Outcome => {
   const placed = node("title").setPlace({x: 12.0, y: 7.0});
   ({state: state, actions: [{do: "status", text: "mutated"}]})
 };
+
+export const tree = (doc: Doc, state: State): Outcome => {
+  const p = node("title").parent();
+  const root = page().root();
+  ({state: state, actions: [{do: "status", text:
+    string(p == null ? "none" : p.ID()) + "|" + root.ID() + "|" + page().title()}]})
+};
 `
 
 type recordOpener struct {
@@ -201,5 +208,11 @@ func TestNodeHandleParity(t *testing.T) {
 		if strings.Contains(line, "setRows") || strings.Contains(line, "setCell") || strings.Contains(line, "setPlace") {
 			t.Fatalf("handle method reported a problem: %v", st.all())
 		}
+	}
+
+	page.Call("tree", map[string]any{"id": "root", "event": "tapped"})
+	page.Flush()
+	if got := st.last(); got != "root|root|Parity" {
+		t.Fatalf("tree status = %q, want parent/root/title", got)
 	}
 }
