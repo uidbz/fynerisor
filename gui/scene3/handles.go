@@ -167,7 +167,7 @@ func nodeHandleMethods() map[string]risor3.Function {
 		"place": {Type: "() => map<any>", Impl: func(_ *risor3.Call, args []any) (any, error) {
 			h := args[0].(*nodeHandle)
 			if n, ok := h.page.doc.Find(h.id); ok {
-				return placeData(n.Place), nil
+				return placeHandleData(n.Place), nil
 			}
 			return map[string]any{}, nil
 		}},
@@ -358,6 +358,20 @@ func guiWait(ctx context.Context, fn func()) error {
 		return nil
 	}
 	return guithread.DoAndWaitContext(ctx, fn)
+}
+
+// placeHandleData is the v2 scene.Node.Place shape: every key is present
+// (zeros included), unlike the sparse document snapshot.
+func placeHandleData(p scenedoc.Place) map[string]any {
+	m := map[string]any{
+		"x": p.X, "y": p.Y, "w": p.W, "h": p.H,
+		"minW": p.MinW, "minH": p.MinH,
+		"slot": p.Slot, "title": p.Title, "icon": p.Icon,
+	}
+	if p.Anchor != nil {
+		m["anchor"] = map[string]any{"h": p.Anchor.H, "v": p.Anchor.V}
+	}
+	return m
 }
 
 // placeFromData merges a v3 record into a node's current placement, the same

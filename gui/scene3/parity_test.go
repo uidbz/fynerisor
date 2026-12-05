@@ -64,7 +64,8 @@ export const probe = (doc: Doc, state: State): Outcome => ({
     string(len(node("root").children())) + "|" +
     string(len(page().find({type: "label"}))) + "|" +
     string(len(node("title").props())) + "|" +
-    string(node("title").place()["x"] ?? 0)}]
+    string(node("title").place()["x"]) + "|" +
+    string(node("title").place()["w"])}]
 });
 
 export const mutate = (doc: Doc, state: State): Outcome => {
@@ -195,7 +196,7 @@ func TestNodeHandleParity(t *testing.T) {
 	page, _, _, st := newParityPage(t)
 	page.Call("probe", map[string]any{"id": "root", "event": "tapped"})
 	page.Flush()
-	if got := st.last(); got != "label|Title|hello|0|4|2|1|0" {
+	if got := st.last(); got != "label|Title|hello|0|4|2|1|0|0" {
 		t.Fatalf("probe = %q", got)
 	}
 
