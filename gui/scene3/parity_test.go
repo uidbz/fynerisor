@@ -82,6 +82,13 @@ export const tree = (doc: Doc, state: State): Outcome => {
   ({state: state, actions: [{do: "status", text:
     string(p == null ? "none" : p.ID()) + "|" + root.ID() + "|" + page().title()}]})
 };
+
+export const rename = (doc: Doc, state: State): Outcome => {
+  const n = node("hint");
+  const renamed = n.setName("Renamed");
+  ({state: state, actions: [{do: "status", text:
+    n.name() + "|" + string(len(page().find({name: "Renamed"})))}]})
+};
 `
 
 type recordOpener struct {
@@ -215,5 +222,11 @@ func TestNodeHandleParity(t *testing.T) {
 	page.Flush()
 	if got := st.last(); got != "root|root|Parity" {
 		t.Fatalf("tree status = %q, want parent/root/title", got)
+	}
+
+	page.Call("rename", map[string]any{"id": "root", "event": "tapped"})
+	page.Flush()
+	if got := st.last(); got != "Renamed|1" {
+		t.Fatalf("rename status = %q, want the new name and a find hit", got)
 	}
 }

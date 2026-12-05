@@ -188,6 +188,19 @@ func nodeHandleMethods() map[string]risor3.Function {
 			}
 			return nil, nil
 		}},
+		"setName": {Type: "(name: string) => Node !", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			n, ok := h.page.doc.Find(h.id)
+			if !ok {
+				return nil, errors.New("no such node: " + h.id)
+			}
+			n.Name, _ = args[1].(string)
+			// Rebuild the Doc snapshot so the next run sees the new name.
+			// Runs execute with the page lock held, and docValue is only
+			// read by Dispatch under that lock.
+			h.page.docValue = docData(h.page.doc)
+			return h, nil
+		}},
 		"setPlace": {Type: "(place: map<any>) => Node !", Impl: func(c *risor3.Call, args []any) (any, error) {
 			h := args[0].(*nodeHandle)
 			n, ok := h.page.doc.Find(h.id)
