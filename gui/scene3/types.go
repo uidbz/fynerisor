@@ -53,13 +53,25 @@ const StyleTypeText = `{fg?: string, bg?: string, textSize?: float,
 
 // EventTypeText is the closed union of events a page host dispatches. The
 // tag is "kind"; the host fills it (found, not written — decision D47).
-// Component-specific payloads stay in the variant fields.
-const EventTypeText = `{kind: "tapped", node: string} |
-	{kind: "doubleTapped", node: string} |
-	{kind: "secondaryTapped", node: string} |
+// Component-specific payloads stay in the variant fields. Pointer events
+// carry the tap/hover position; item events carry the component's media item
+// (tie components use item=content hash, value=display name). Every field a
+// variant declares is always present in the converted event, matching the v2
+// kernel's every-key-present payload.
+const EventTypeText = `{kind: "tapped", node: string, x?: float, y?: float,
+		item?: string, value?: string} |
+	{kind: "doubleTapped", node: string, x?: float, y?: float,
+		item?: string, value?: string} |
+	{kind: "secondaryTapped", node: string, x?: float, y?: float,
+		item?: string, value?: string} |
+	{kind: "hoverIn", node: string, x?: float, y?: float} |
+	{kind: "hoverOut", node: string, x?: float, y?: float} |
 	{kind: "changed", node: string, value: any} |
 	{kind: "selected", node: string, index?: int, item?: any} |
+	{kind: "itemTapped", node: string, item?: string, value?: string} |
+	{kind: "itemSelected", node: string, item?: string, value?: string} |
 	{kind: "submitted", node: string, value?: any} |
+	{kind: "cancelled", node: string} |
 	{kind: "clicked", node: string} |
 	{kind: "cellTapped", node: string, row?: int, col?: int,
 		column?: string, cell?: string, dataRow?: int} |
@@ -82,8 +94,8 @@ const ActionTypeText = `{do: "navigate", to: string} |
 	{do: "set", node: string, prop: string, value: any} |
 	{do: "append", node: string, text: string} |
 	{do: "rows", node: string, rows: string[][]} |
-	{do: "open", ref: string} |
-	{do: "play", ref: string} |
+	{do: "open", ref?: string, to?: string} |
+	{do: "play", ref?: string, to?: string} |
 	{do: "pause"} |
 	{do: "select", node: string} |
 	{do: "status", text: string}`

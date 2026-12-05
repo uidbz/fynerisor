@@ -69,6 +69,15 @@ func (s *statusLog) all() []string {
 	return append([]string(nil), s.lines...)
 }
 
+func (s *statusLog) last() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.lines) == 0 {
+		return ""
+	}
+	return s.lines[len(s.lines)-1]
+}
+
 func newCounter(t *testing.T) (*scene3.Page, *statusLog) {
 	t.Helper()
 	st := &statusLog{}

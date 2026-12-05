@@ -3,6 +3,8 @@ package scene3
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 
 	"fyne.io/fyne/v2/widget"
 	risor3 "github.com/deepnoodle-ai/risor/go/v3"
@@ -102,13 +104,154 @@ func nodeHandleMethods() map[string]risor3.Function {
 			h := args[0].(*nodeHandle)
 			var txt string
 			if err := guiWait(c.Context(), func() {
-				if l, ok := liveWidget[*widget.Label](h.page, h.id); ok {
-					txt = l.Text
+				obj, ok := h.page.view.LiveObject(h.id)
+				if !ok {
+					return
+				}
+				switch w := obj.(type) {
+				case *widget.Label:
+					txt = w.Text
+				case *widget.Entry:
+					txt = w.Text
+				case *widget.Button:
+					txt = w.Text
 				}
 			}); err != nil {
 				return nil, err
 			}
 			return txt, nil
+		}},
+		// v2 parity: the node handle exposed the document fields as
+		// read-only attributes, a table's row model, and runtime placement.
+		"type": {Type: "() => string", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			if n, ok := h.page.doc.Find(h.id); ok {
+				return n.Type, nil
+			}
+			return "", nil
+		}},
+		"name": {Type: "() => string", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			if n, ok := h.page.doc.Find(h.id); ok {
+				return n.Name, nil
+			}
+			return "", nil
+		}},
+		"prop": {Type: "(name: string) => any", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			key, _ := args[1].(string)
+			n, ok := h.page.doc.Find(h.id)
+			if !ok {
+				return nil, nil
+			}
+			if v, ok := n.Prop(key); ok {
+				return propValueData(v), nil
+			}
+			if spec, ok := h.page.cfg.registry().Spec(n.Type); ok {
+				if p, ok := spec.Prop(key); ok {
+					return propValueData(p.Default), nil
+				}
+			}
+			return nil, nil
+		}},
+		"props": {Type: "() => map<any>", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			out := map[string]any{}
+			if n, ok := h.page.doc.Find(h.id); ok {
+				for k, v := range n.Props {
+					out[k] = propValueData(v)
+				}
+			}
+			return out, nil
+		}},
+		"place": {Type: "() => map<any>", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			if n, ok := h.page.doc.Find(h.id); ok {
+				return placeData(n.Place), nil
+			}
+			return map[string]any{}, nil
+		}},
+		"children": {Type: "() => Node[]", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			out := []any{}
+			if n, ok := h.page.doc.Find(h.id); ok {
+				for _, c := range n.Children {
+					out = append(out, &nodeHandle{page: h.page, id: c.ID})
+				}
+			}
+			return out, nil
+		}},
+		"parent": {Type: "() => Node | null", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			if pid := h.page.view.ParentID(h.id); pid != "" {
+				return &nodeHandle{page: h.page, id: pid}, nil
+			}
+			return nil, nil
+		}},
+		"setPlace": {Type: "(place: map<any>) => Node !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			n, ok := h.page.doc.Find(h.id)
+			if !ok {
+				return nil, errors.New("no such node: " + h.id)
+			}
+			p, err := placeFromData(n.Place, args[1])
+			if err != nil {
+				return nil, err
+			}
+			var applied bool
+			if err := guiWait(c.Context(), func() { applied = h.page.view.RuntimePlace(h.id, p) }); err != nil {
+				return nil, err
+			}
+			if !applied {
+				return nil, errors.New("cannot place node: " + h.id)
+			}
+			return h, nil
+		}},
+		"setRows": {Type: "(rows: string[][]) => Node !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			rows := actionRows(args[1])
+			var fail string
+			if err := guiWait(c.Context(), func() {
+				live, ok := h.page.view.Live(h.id)
+				if !ok {
+					fail = "no such node: " + h.id
+					return
+				}
+				rm, ok := render.RowModelOf(live)
+				if !ok {
+					fail = "not a table: " + h.id
+					return
+				}
+				rm.SetRows(rows)
+			}); err != nil {
+				return nil, err
+			}
+			if fail != "" {
+				return nil, errors.New(fail)
+			}
+			return h, nil
+		}},
+		"setCell": {Type: "(row: int, col: int, value: string) => Node !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			h := args[0].(*nodeHandle)
+			row := int(numArg(args, 1))
+			col := int(numArg(args, 2))
+			value := toText(args[3])
+			var ok bool
+			if err := guiWait(c.Context(), func() {
+				live, found := h.page.view.Live(h.id)
+				if !found {
+					return
+				}
+				if rm, is := render.RowModelOf(live); is {
+					ok = rm.SetCell(row, col, value)
+				}
+			}); err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, fmt.Errorf("setCell: (%d,%d) out of range on %q or not a table", row, col, h.id)
+			}
+			return h, nil
 		}},
 	}
 }
@@ -124,6 +267,39 @@ func pageHandleMethods() map[string]risor3.Function {
 				return nil, errors.New("no such node: " + id)
 			}
 			return &nodeHandle{page: p, id: id}, nil
+		}},
+		"find": {Type: "(filter: map<any>) => Node[] !", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			p := args[0].(*pageHandle).page
+			m, ok := args[1].(map[string]any)
+			if !ok {
+				return nil, errors.New("find: expected a record filter")
+			}
+			filter := make(map[string]string, len(m))
+			for k, v := range m {
+				s, ok := v.(string)
+				if !ok {
+					return nil, fmt.Errorf("find: filter %q must be a string", k)
+				}
+				filter[k] = s
+			}
+			out := []any{}
+			p.doc.Walk(func(n *scenedoc.Node) bool {
+				if matchV3Filter(n, filter) {
+					out = append(out, &nodeHandle{page: p, id: n.ID})
+				}
+				return true
+			})
+			return out, nil
+		}},
+		"title": {Type: "() => string", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			return args[0].(*pageHandle).page.doc.Title, nil
+		}},
+		"root": {Type: "() => Node !", Impl: func(_ *risor3.Call, args []any) (any, error) {
+			p := args[0].(*pageHandle).page
+			if p.doc.Root == nil {
+				return nil, errors.New("page has no root node")
+			}
+			return &nodeHandle{page: p, id: p.doc.Root.ID}, nil
 		}},
 		"values": {Type: "() => map<any>", Impl: func(c *risor3.Call, args []any) (any, error) {
 			p := args[0].(*pageHandle).page
@@ -184,16 +360,83 @@ func guiWait(ctx context.Context, fn func()) error {
 	return guithread.DoAndWaitContext(ctx, fn)
 }
 
-// liveWidget returns the live Fyne widget for id, typed.
-func liveWidget[T any](p *Page, id string) (T, bool) {
-	var zero T
-	obj, ok := p.view.LiveObject(id)
+// placeFromData merges a v3 record into a node's current placement, the same
+// semantics as the v2 scene.Node.SetPlace. Unknown keys are ignored.
+func placeFromData(base scenedoc.Place, v any) (scenedoc.Place, error) {
+	m, ok := v.(map[string]any)
 	if !ok {
-		return zero, false
+		return base, errors.New("place: expected a record")
 	}
-	tw, ok := obj.(T)
-	if !ok {
-		return zero, false
+	p := base
+	for k, val := range m {
+		switch strings.ToLower(k) {
+		case "x":
+			p.X = eventFloat(val)
+		case "y":
+			p.Y = eventFloat(val)
+		case "w":
+			p.W = eventFloat(val)
+		case "h":
+			p.H = eventFloat(val)
+		case "minw":
+			p.MinW = eventFloat(val)
+		case "minh":
+			p.MinH = eventFloat(val)
+		case "slot":
+			p.Slot, _ = val.(string)
+		case "title":
+			p.Title, _ = val.(string)
+		case "icon":
+			p.Icon, _ = val.(string)
+		case "anchor":
+			a, ok := val.(map[string]any)
+			if !ok {
+				continue
+			}
+			anchor := &scenedoc.Anchor{}
+			anchor.H, _ = a["h"].(string)
+			anchor.V, _ = a["v"].(string)
+			if anchor.H == "" && anchor.V == "" {
+				p.Anchor = nil
+			} else {
+				p.Anchor = anchor
+			}
+		}
 	}
-	return tw, true
+	return p, nil
+}
+
+// matchV3Filter mirrors the v2 page.Find filter: type and id match exactly,
+// name and tag/tags are substring matches, and any unknown key fails.
+func matchV3Filter(n *scenedoc.Node, filter map[string]string) bool {
+	for k, want := range filter {
+		switch strings.ToLower(k) {
+		case "type":
+			if n.Type != want {
+				return false
+			}
+		case "name":
+			if !strings.Contains(strings.ToLower(n.Name), strings.ToLower(want)) {
+				return false
+			}
+		case "id":
+			if n.ID != want {
+				return false
+			}
+		case "tag", "tags":
+			found := false
+			for _, v := range n.Props {
+				if s, ok := v.(string); ok && strings.Contains(s, want) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }

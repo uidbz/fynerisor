@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	risor3 "github.com/deepnoodle-ai/risor/go/v3"
 	"fyne.io/fyne/v2/test"
+	risor3 "github.com/deepnoodle-ai/risor/go/v3"
 
 	"github.com/uidbz/fynerisor/gui/scene3"
 )

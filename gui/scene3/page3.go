@@ -235,7 +235,7 @@ func (p *Page) Dispatch(ctx context.Context, handler string, ev map[string]any) 
 	// page stays at its initial text until the user pokes it.
 	if err := guiWait(p.dctx, func() {
 		p.state = state
-		p.applyActions(actions)
+		p.applyActions(actions, ev)
 	}); err != nil {
 		if p.dctx.Err() != nil {
 			return ErrPoisoned // closed mid-wait: same discard as above
@@ -384,15 +384,30 @@ func convertEvent(evt map[string]any) map[string]any {
 	}
 	out := map[string]any{"kind": kind, "node": node}
 	switch kind {
+	case "tapped", "doubleTapped", "secondaryTapped":
+		copyEventXY(out, evt)
+		copyEventString(out, evt, "item")
+		copyEventString(out, evt, "value")
+	case "hoverIn", "hoverOut":
+		copyEventXY(out, evt)
 	case "changed":
-		out["value"] = evt["value"]
+		if v, ok := evt["value"]; ok {
+			out["value"] = v
+		} else {
+			out["value"] = ""
+		}
 	case "selected":
-		if item, ok := evt["item"]; ok && item != "" {
+		if item, ok := evt["item"]; ok {
 			out["item"] = item
+		} else {
+			out["item"] = ""
 		}
 		if idx, ok := evt["index"]; ok {
 			out["index"] = idx
 		}
+	case "itemTapped", "itemSelected":
+		copyEventString(out, evt, "item")
+		copyEventString(out, evt, "value")
 	case "cellTapped":
 		// Table cell taps keep their coordinates and content (table spec:
 		// row/col display position, dataRow index into the fed rows).
@@ -413,8 +428,10 @@ func convertEvent(evt map[string]any) map[string]any {
 			}
 		}
 	case "submitted":
-		if v, ok := evt["value"]; ok && v != "" {
+		if v, ok := evt["value"]; ok {
 			out["value"] = v
+		} else {
+			out["value"] = ""
 		}
 	case "shortcut":
 		if k, ok := evt["key"].(string); ok {
@@ -426,4 +443,33 @@ func convertEvent(evt map[string]any) map[string]any {
 		}
 	}
 	return out
+}
+
+// copyEventXY carries pointer coordinates into the closed union variant.
+// Components emit float32 positions; the generic event payload defaults them
+// to float64 zero.
+func copyEventXY(out, evt map[string]any) {
+	out["x"] = eventFloat(evt["x"])
+	out["y"] = eventFloat(evt["y"])
+}
+
+func eventFloat(v any) float64 {
+	switch n := v.(type) {
+	case float32:
+		return float64(n)
+	case float64:
+		return n
+	case int:
+		return float64(n)
+	case int64:
+		return float64(n)
+	}
+	return 0
+}
+
+// copyEventString carries an item/value pair, defaulting to "" so a declared
+// field is always present (the v2 kernel's every-key-present contract).
+func copyEventString(out, evt map[string]any, key string) {
+	s, _ := evt[key].(string)
+	out[key] = s
 }

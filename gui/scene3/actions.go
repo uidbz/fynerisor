@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/uidbz/fynerisor/gui/guithread"
+	scenedoc "github.com/uidbz/fynerisor/scene"
 	"github.com/uidbz/fynerisor/scene/render"
 )
 
@@ -13,18 +14,18 @@ import (
 // union by the compiler; unknown kinds here mean an older host against a
 // newer script, so they are reported, not fatal.
 
-func (p *Page) applyActions(actions []any) {
+func (p *Page) applyActions(actions []any, ev map[string]any) {
 	if len(actions) == 0 {
 		return
 	}
 	guithread.DoAndWait(func() {
 		for _, a := range actions {
-			p.applyAction(a)
+			p.applyAction(a, ev)
 		}
 	})
 }
 
-func (p *Page) applyAction(a any) {
+func (p *Page) applyAction(a any, ev map[string]any) {
 	m, ok := a.(map[string]any)
 	if !ok {
 		return
@@ -79,6 +80,13 @@ func (p *Page) applyAction(a any) {
 		}
 	case "navigate":
 		to, _ := m["to"].(string)
+		// v2 Engine.runAction resolves relative targets against the page
+		// base; handler-returned actions must behave the same.
+		if to != "" && p.cfg.Base != "" {
+			if resolved, err := scenedoc.ResolveRef(p.cfg.Base, to); err == nil {
+				to = resolved
+			}
+		}
 		if p.cfg.Navigator != nil {
 			p.cfg.Navigator.Navigate(to)
 		} else {
@@ -91,7 +99,7 @@ func (p *Page) applyAction(a any) {
 			status("back: no navigator")
 		}
 	case "open":
-		ref, _ := m["ref"].(string)
+		ref := actionRef(m, ev)
 		if ref == "" {
 			status("open: nothing to open")
 			return
@@ -102,7 +110,7 @@ func (p *Page) applyAction(a any) {
 			status("open: no opener")
 		}
 	case "play":
-		ref, _ := m["ref"].(string)
+		ref := actionRef(m, ev)
 		if p.cfg.Opener != nil {
 			p.cfg.Opener.Play(ref)
 		} else {
@@ -119,6 +127,21 @@ func (p *Page) applyAction(a any) {
 	default:
 		status(fmt.Sprintf("unknown action %q", do))
 	}
+}
+
+// actionRef resolves an open/play target the way the v2 engine does: an
+// explicit ref, else the event item, else the legacy "to" field.
+func actionRef(m, ev map[string]any) string {
+	if ref, _ := m["ref"].(string); ref != "" {
+		return ref
+	}
+	if ev != nil {
+		if ref, _ := ev["item"].(string); ref != "" {
+			return ref
+		}
+	}
+	ref, _ := m["to"].(string)
+	return ref
 }
 
 // normalizeActionValue maps v3 data numbers to the shapes component setters
