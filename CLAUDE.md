@@ -29,10 +29,13 @@ fynerisor/
 │   └── render/     # Fyne runtime: Registry, View, FreeLayout, actions
 │       └── builtin/ # Fyne component factories
 ├── designer/       # WYSIWYG scene editor (overlay, inspector, outline, palette)
-├── gui/scene/      # Opt-in Risor binding for scenes (like gui/db)
+├── gui/scene/      # Classic scene kernel: opt-in Risor v2 binding for scenes (like gui/db)
+├── gui/scene3/     # scene3 kernel: Risor v3 pages (checked {state, actions} runs, HostBase)
 ├── modules/        # Optional Risor modules (http, sql, os, etc.)
 ├── cmd/fynerisor/  # CLI tool
 ├── cmd/fynerisor-designer/
+├── cmd/scene3-demo/  # reference host for the scene3 kernel
+├── cmd/scene3-docs/  # dumps the surface the v3 checker exposes
 ├── examples/       # Example applications
 └── docs/           # Documentation
 ```
@@ -337,7 +340,9 @@ documentation, each kind of fact has exactly ONE owner:
 | Threading model prose | `docs/CONCURRENCY.md` |
 | Agent working guidance (syntax rules, gotchas, patterns) | `skill/` (SKILL.md + references/ — guidance only, points at docs/API.md, never duplicates API lists) |
 | Version/breaking changes | `CHANGELOG.md` |
-| Architecture doctrine (why documents + scripts coexist) | `docs/DIRECTION.md` |
+| Architecture doctrine (why documents + scripts coexist; the v2/v3 kernel axis) | `docs/DIRECTION.md` |
+| Scene3 (Risor v3) page contract, events/actions/handles, host surface, embedding | `docs/SCENE3.md` (guide) + `gui/scene3/README.md` (package surface) |
+| Risor v2 → v3 migration, support ladder, idiom translation, v3 syntax rules | `docs/MIGRATION-V2-V3.md` |
 | Active cross-repo roadmap | `docs/CONVERGENCE.md` |
 | LLM-reader index | `llms.txt` — links + one-liners only, no content dumps |
 | Package docs for godoc | `doc.go` |
@@ -351,6 +356,8 @@ documentation, each kind of fact has exactly ONE owner:
 - `skill/` - The fynerisor agent skill (canonical home; installed via symlink)
 - `docs/CONCURRENCY.md` - Threading guidelines
 - `docs/SCENES.md` - Scene document format and runtime
+- `docs/SCENE3.md` - The Risor v3 page kernel (guide); surface in `gui/scene3/README.md`
+- `docs/MIGRATION-V2-V3.md` - Risor v2 → v3 ladder, port recipe, syntax rules
 - `docs/HANDLERS.md` - Scene handler convention (`fynerisor handlers`)
 - `docs/DESIGNER.md` - Scene designer guide and architecture
 - `docs/EXAMPLES.md` - Example descriptions
@@ -367,6 +374,11 @@ documentation, each kind of fact has exactly ONE owner:
 If something is unclear:
 1. Check existing code for patterns
 2. Look at similar widgets/modules
-3. Read docs/CONCURRENCY.md for threading
-4. Check CHANGELOG.md for recent changes
-5. Ask the user for clarification
+3. For scene page work, settle the kernel first: classic (`gui/scene`, Risor v2,
+   closures + `page.Bind`) or scene3 (`gui/scene3`, Risor v3, host-owned state +
+   `{state, actions}`). Never mix the two in one page, and never apply v2 idioms
+   to a v3 page. New page work targets v3: `docs/SCENE3.md`,
+   `docs/MIGRATION-V2-V3.md`
+4. Read docs/CONCURRENCY.md for threading
+5. Check CHANGELOG.md for recent changes
+6. Ask the user for clarification

@@ -7,10 +7,45 @@
 - Fyne v2.8.3 (from v2.8.2): draggable scroll-bar gutter, Form validity
   fix, Table header-row keyboard navigation, Markdown line breaks and panic
   fixes, multiline Entry scroll fixes, text/scroll performance.
+- **Risor `go/v3` v3.0.0-rc.3** (new dependency): the language of the scene3
+  page kernel. The classic Risor v2 dependency (v2.2.0) is unchanged — the two
+  are separate modules and coexist in one binary, so a host can run classic and
+  scene3 pages side by side.
 
 ### Added
 
-- **Scene form submit row.** `form` accepts `submit-text`/`cancel-text`;
+- **scene3: the Risor v3 page kernel** (`gui/scene3`, PR #75). The same
+  `fynerisor.scene/1` document and `scene/render` renderer, with the sidecar on
+  Risor v3 under a checked page contract: the host owns a state record, every
+  event is one exported entry point that receives `(doc, state, event)` and
+  returns `{state, actions}`, and nothing (no closure) outlives a run.
+  - `scene3.New` compiles the program against the contract types (`Doc`,
+    `Event`, `Action`, `Outcome`, `State`, and the `Node`/`Page` opaque
+    handles) and builds the view; `scene3.Open` performs the boot ordering a
+    host should not hand-roll (New → host `attach` → `mount` → `Init` off the
+    UI goroutine, `initDone` as the happens-before edge).
+  - Actions: `navigate back show hide toggle set append rows open play pause
+    select status` (`append`/`rows` are v3-only streaming/table verbs). Events:
+    the closed `kind`-tagged union, including table `cellTapped`. Handles:
+    `node()`/`page()` with writes and dynamic listeners bound to **named**
+    entry points. `${expr}` property bindings re-evaluate against the state
+    after every run.
+  - `HostBase` + `HostMethods()`/`HostDecl()`: the generic host half — fs,
+    csv/json, `jsonPath`/`jsonRows`, bounded `execWait`/`startExec`,
+    `fetchSave`/`fetch` (async HTTP answered as `onJob`, response body kept
+    even on error statuses), pickers, confirm, clipboard, `fmtTime` — merged
+    with a host's own methods into one `host()` record through
+    `Config.Decls`. Exported event shapes: `JobEvent`/`PickedEvent`/
+    `ConfirmEvent`.
+  - The Risor v3 `json` library group is on for every page
+    (`json.stringify`/`json.parse`); the other opt-in groups stay host policy.
+  - Per-run envelope: `Config.Limits` / `DefaultLimits` (100k steps, 100k
+    allocation units, 250 ms) so one slow handler cannot freeze the page.
+  - `cmd/scene3-demo` (a runnable host) and `cmd/scene3-docs` (dumps the
+    surface the checker sees). Guides: docs/SCENE3.md, docs/MIGRATION-V2-V3.md.
+- **Table button columns.** Table `buttonColumns`/`columnWidths` props; a tap in
+  a button column emits `cellTapped` with `row`, `col`, `column`, `cell`,
+  `dataRow`. Tabs gained the `selected` event. `form` accepts `submit-text`/`cancel-text`;
   when set, the form shows Fyne's own standard submit/cancel button row
   (natural width, bottom of the form) and emits `submitted`/`cancelled`
   events — the conventional form-submit placement without a hand-placed
@@ -46,6 +81,24 @@
 
 ### Changed
 
+**Behaviour changes that also affect classic (Risor v2) pages.** Both came out
+of driving the renderer from a checked kernel; both are deliberate, and neither
+appears in the production app corpus.
+
+- **Label `wrap` default is `off` (was `word`).** A wrapped Fyne label reports a
+  one-character MinSize, which collapses its slot inside box/border layouts and
+  lets neighbouring objects draw over it. A label that wants wrapping now asks
+  for it explicitly (`"wrap": "word"`), matching classic widget labels.
+- **Host-driven value sets no longer replay the document's `changed` handler.**
+  `Select.SetSelected`/`SetChecked`/`SetValue` and entry text sets fire
+  `OnChanged` in Fyne even when nothing changed, so a page's initial value or a
+  `set`/`setProps` action re-ran its own `changed` handler — a filter select
+  refetched at boot, and a handler that writes its own select looped. `changed`
+  is for user input. A page that relied on a programmatic set firing `changed`
+  behaves differently; drive it with an explicit action instead.
+- **Splits apply the document's `offset` at build time** (previously only after
+  a property edit) and move children correctly between the `leading`/`trailing`
+  slots.
 - `designer.Options.BeforeSave` runs on a copy of the document; changes to
   node `on` fields are applied as one undoable History step, any other change
   aborts the save (#62).
@@ -59,6 +112,18 @@
 - Handler, `node.On` listener and binding errors always reach the run's error
   log; `Config.Status` additionally gets their first line. `Config.Status`
   must be goroutine-safe (#66).
+
+### Deprecated
+
+- **The classic page kernel (`gui/scene`, Risor v2 sidecars) is in
+  maintenance.** It keeps running and keeps receiving bug and security fixes,
+  but gets no new script-visible API and no new scene verbs; new page behaviour
+  and new document features land on the scene3 kernel (`gui/scene3`, Risor v3).
+  Removal is conditional rather than calendared: when the hosts embedding
+  fynerisor have no classic sidecars left, the wrapper layer goes. Script pages
+  (`KindRisor`) remain a supported page kind — what moves is the language they
+  are written in. Policy, port recipe and idiom translation:
+  docs/MIGRATION-V2-V3.md; doctrine update: docs/DIRECTION.md.
 
 ### Fixed
 

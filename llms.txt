@@ -1,15 +1,27 @@
 # Fynerisor
 
-Risor v2 language bindings for the Fyne GUI framework: cross-platform desktop
-apps written in Risor scripts, plus a headless (`core`) runtime for CLI and
-server use.
+Risor language bindings for the Fyne GUI framework: cross-platform desktop apps
+written in Risor scripts, plus a headless (`core`) runtime for CLI and server
+use. Scene pages run on one of two kernels — the classic sidecar kernel on Risor
+v2 (`gui/scene`) or the **scene3** kernel on Risor v3 (`gui/scene3`).
 
-Version: 0.17.0 · Risor v2.2+ · Fyne v2.8+ · Go 1.27 · module `github.com/uidbz/fynerisor`
+Version: 0.17.0 · Risor v2.2+ (classic) · Risor go/v3 rc.3 (scene3) · Fyne v2.8+ · Go 1.27 · module `github.com/uidbz/fynerisor`
 
 > Start with the "Optional"-style rule: the per-type script API reference is
 > **generated** from the compiled code and CI-pinned. For any exact attribute,
 > argument, or method name, read `docs/API.md` (or run `fynerisor docs`).
 > Do not answer API questions from prose.
+
+> Kernel rule: decide the kernel **before** writing or reviewing a page's
+> behaviour. Classic (`gui/scene`, Risor v2) pages use `page.Bind`, closures and
+> node objects; scene3 (`gui/scene3`, Risor v3) pages are entry points returning
+> `{state, actions}` with host-owned state and a `host()` record. Never mix the
+> two in one page, and never answer v3 questions from v2 prose — the syntax
+> differs materially. For v3 read `docs/SCENE3.md` and `gui/scene3/README.md`.
+
+> Direction rule: **Risor v3 is the way forward**; Risor v2 is supported and in
+> maintenance toward eventual deprecation. New page behaviour and new scene
+> verbs land on the v3 kernel. See `docs/MIGRATION-V2-V3.md`.
 
 ## Documentation
 
@@ -19,6 +31,9 @@ Version: 0.17.0 · Risor v2.2+ · Fyne v2.8+ · Go 1.27 · module `github.com/ui
 - [docs/CONCURRENCY.md](docs/CONCURRENCY.md): threading model — the VM goroutine, guithread marshalling, `go()` semantics, host-side `Window.Do`.
 - [docs/TIE_MODULE.md](docs/TIE_MODULE.md): the Tie triple-store module.
 - [docs/SCENES.md](docs/SCENES.md): declarative scene documents — placement/scaling, components, actions, sidecar scripting, stores, security, tie-browser model.
+- [docs/SCENE3.md](docs/SCENE3.md): the Risor v3 page kernel — page program (entry points, `{state, actions}`), events, actions, handles, property bindings, `host()`/`HostBase`, embedding via `scene3.Open`, host extension through `Config.Decls`, testing.
+- [gui/scene3/README.md](gui/scene3/README.md): the scene3 package surface — every exported type, method and prop (authoritative for the v3 contract).
+- [docs/MIGRATION-V2-V3.md](docs/MIGRATION-V2-V3.md): the v2 → v3 ladder, port recipe, idiom translation table, v3 syntax rules and the porting traps found in production.
 - [docs/DESIGNER.md](docs/DESIGNER.md): the in-place scene designer — gestures, inspector, architecture, embedding, status/roadmap.
 - [docs/EXAMPLES.md](docs/EXAMPLES.md): worked example walkthroughs.
 - [docs/DIRECTION.md](docs/DIRECTION.md): doctrine — why scene documents and the Risor widget API coexist (one page model, two layers).

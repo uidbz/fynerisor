@@ -137,6 +137,27 @@ surface, so every scripted page is serializable/designer-editable. Start only
 after M1–M3 prove the document model against production data apps for a few
 months. The raw widget API stays regardless, as embedding substrate.
 
+## M5 — The language axis: scene3 on Risor v3 (**done 2026-12-08**)
+
+Joined out of order because it is not another layer of the page model but a
+second **kernel** for the sidecar: the same document, run by Risor v3 under a
+checked contract (fynerisor #74 renderer work, #75 `gui/scene3`). What it
+changed about this plan:
+
+- M3's policy ("new pages are scene documents") gains a second half: **new page
+  behaviour is written on the v3 kernel**, and the classic (v2) sidecar kernel is
+  in maintenance toward eventual deprecation
+  ([MIGRATION-V2-V3.md](MIGRATION-V2-V3.md)).
+- The complexity budget got a language-level valve: new scene verbs land where
+  the contract is checked (`rows`, `append` are v3-only), and a document feature
+  that could only be expressed as a v2 closure does not enter the format.
+- M4 is closer, not further: a v3 page is already "data + a checked program",
+  so scripts *building* scenes and scripts *being* checked converge on the same
+  property. M4 still does not start on its own.
+- Forward compatibility proved in production: hosts without the v3 kernel render
+  a v3 page data-only, never blank — so v3 pages can be published before every
+  client has the kernel.
+
 ## Standing guardrails
 
 1. `fynerisor.scene/1` is the frozen contract: additive props/components only;
@@ -145,6 +166,10 @@ months. The raw widget API stays regardless, as embedding substrate.
    pages are supported forever.
 3. New JSON features are refused by default in favour of a sidecar script
    (DIRECTION complexity budget).
-4. Every M-item lands with docs updated per the CLAUDE.md documentation map
+5. A page is on **one** kernel: classic (`gui/scene`, Risor v2) or scene3
+   (`gui/scene3`, Risor v3). Never mix them in one page; new page behaviour and
+   new scene verbs land on scene3, while the classic kernel receives fixes, not
+   features.
+6. Every M-item lands with docs updated per the CLAUDE.md documentation map
    (API facts → generated API.md; format facts → SCENES.md; only these docs
    add plan/doctrine facts).

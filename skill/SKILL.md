@@ -1,12 +1,13 @@
 ---
 name: fynerisor
-description: Expert guidance on fynerisor (Risor v2 bindings for Fyne GUI) - widgets, data binding, syntax, and best practices
+description: Expert guidance on fynerisor (Risor bindings for Fyne GUI) - classic Risor v2 widgets and data binding, the scene3 kernel on Risor v3, scene documents, syntax rules and best practices
 ---
 
 # Fynerisor Development Guide
 
 This skill provides expert assistance with fynerisor development, including:
-- Risor v2 syntax and functional programming patterns
+- Risor v2 syntax and functional programming patterns (classic pages)
+- Risor v3 scene pages: the scene3 kernel (`gui/scene3`), `{state, actions}` runs
 - Fyne widget creation and configuration
 - Data binding for reactive UIs
 - Custom global objects and integration
@@ -14,13 +15,16 @@ This skill provides expert assistance with fynerisor development, including:
 - Event handling and callbacks
 - Modules (HTTP, SQL, OS, Time, Strings, Filepath, IO, JSON, CSV, Exec, Tie)
 
-Current: v0.12.0, Risor v2.2+, Fyne v2.8+, module path `github.com/uidbz/fynerisor`
+Current: v0.17.x, Risor v2.2+ (classic pages) and Risor `go/v3` rc.3 (scene3
+pages), Fyne v2.8+, module path `github.com/uidbz/fynerisor`
 (host code imports the `core` and `gui` packages — the root package is docs-only).
 
 ## When to Use This Skill
 
-This is the **canonical guidance** for Risor v2 syntax and fynerisor GUI
-widgets. Use this skill when the user asks about:
+This is the **canonical guidance** for fynerisor GUI work. Use this skill when
+the user asks about:
+- **scene3 / Risor v3 pages** — `gui/scene3`, `page3.risor`, `meta.kernel`,
+  `{state, actions}`, entry points, `host()`, property bindings
 - Risor v2 syntax questions (arrow functions, .each(), .map(), match, etc.)
 - Fyne widgets in Risor context
 - Data binding (String, Bool, Int, Float)
@@ -46,11 +50,23 @@ you where to look rather than duplicating them:
 | Scene document format, components, actions, scripting | `docs/SCENES.md` + generated `docs/API.md#scene-components` |
 | Scene designer (gestures, inspector, embedding, limitations) | `docs/DESIGNER.md` |
 | What changed between versions | `CHANGELOG.md` |
+| **scene3 kernel: page contract, events/actions/handles, `host()`, embedding** | `docs/SCENE3.md` (guide) + `gui/scene3/README.md` (authoritative package surface) |
+| **Risor v2 → v3: migration, support ladder, idiom translation** | `docs/MIGRATION-V2-V3.md` |
 
 Refer to `references/fynerisor-reference.md` for distilled operational
 knowledge: semantics, gotchas, and idiomatic patterns not obvious from the
 API listing. Refer to `references/scroll-bindings.md` for scroll-container
-details (ScrollToBottom/Top, no-sleep rule).
+details (ScrollToBottom/Top, no-sleep rule). Refer to
+`references/scene3-kernel.md` for the v3 page kernel: the kernel decision, the
+entry-point shape, the v3 syntax rules that catch people out, and the traps
+seen in production ports.
+
+**Kernel first.** Scene pages run on one of two kernels — classic (`gui/scene`,
+Risor v2: closures, `page.Bind`, node objects) or scene3 (`gui/scene3`, Risor
+v3: host-owned state, one checked run per event returning `{state, actions}`).
+Settle which kernel a page is on before writing or reviewing its behaviour; the
+two never mix in one page. Risor v3 is the direction for new page work; the
+classic kernel is supported and in maintenance.
 
 When in doubt about an attribute or function name, check `docs/API.md` (or
 run `fynerisor docs --json`) instead of guessing from memory.
@@ -60,10 +76,12 @@ run `fynerisor docs --json`) instead of guessing from memory.
 ### Scene documents (`*.scene.json`)
 
 Scenes are declarative JSON pages: x/y hotspots over a background, Fyne layout
-containers, properties and actions. A sidecar `.risor` script adds behaviour by
-node ID. Hosts opt in with `guiscene.WithScene(...)` (package `gui/scene`,
-like `gui/db`) or by handing a page-scoped `scene` object to
-`Window.ExecuteWith`.
+containers, properties and actions. A sidecar script adds behaviour by node ID,
+on one of two kernels — classic Risor v2 (`gui/scene`) or the scene3 kernel on
+Risor v3 (`gui/scene3`). The document is the same either way. Hosts opt in with
+`guiscene.WithScene(...)` (package `gui/scene`, like `gui/db`), by handing a
+page-scoped `scene` object to `Window.ExecuteWith`, or by opening a v3 page with
+`scene3.Open(...)`.
 
 - A data-only scene runs **no code**; scripts are opt-in. The designer stops the
   page script while editing (`Window.Release`) and the browser reloads after save.

@@ -1,8 +1,18 @@
-// Package fynerisor provides Risor v2 language bindings for the Fyne GUI framework.
+// Package fynerisor provides Risor language bindings for the Fyne GUI framework.
 //
-// Fynerisor enables building cross-platform desktop applications using Risor v2
-// scripts with full access to Fyne's widget and container system. Create interactive
-// GUIs with buttons, forms, tables, charts, and more through simple factory functions.
+// Fynerisor enables building cross-platform desktop applications using Risor
+// scripts with full access to Fyne's widget and container system. Create
+// interactive GUIs with buttons, forms, tables, charts, and more through simple
+// factory functions.
+//
+// Scene pages run on one of two kernels, both rendering the same
+// fynerisor.scene/1 document through scene/render: the classic kernel
+// (gui/scene, Risor v2 sidecars using page.Bind, closures and node objects)
+// and the scene3 kernel (gui/scene3, Risor v3, where the host owns a state
+// record and every event is one bounded, statically checked run returning
+// {state, actions}). Risor v3 is the direction for new page work; the classic
+// kernel is supported and in maintenance. See docs/SCENE3.md and
+// docs/MIGRATION-V2-V3.md.
 //
 // # Package Structure
 //
@@ -12,6 +22,8 @@
 //   - gui: Full GUI capabilities with Fyne (requires dynamic linking for OpenGL/X11)
 //   - scene: Headless scene-document model, component specs, validation, ops and stores
 //   - scene/render: the Fyne runtime that renders scenes
+//   - gui/scene: the classic scene kernel (Risor v2 sidecar bindings)
+//   - gui/scene3: the scene3 kernel (Risor v3 page contract, HostBase, Open)
 //   - designer: the WYSIWYG scene editor
 //
 // Always import the specific package you need: core for headless, gui for
@@ -20,8 +32,10 @@
 // # Version
 //
 // Current Version: 0.17.0
-// Risor Compatibility: v2.2+ (arrow functions required)
-// Fyne Compatibility: v2.7+
+// Risor Compatibility: v2.2+ for classic scripts (arrow functions required);
+// go/v3 (currently v3.0.0-rc.3) for scene3 pages. The two are separate
+// modules and coexist in one binary.
+// Fyne Compatibility: v2.8+
 //
 // # API Reference
 //

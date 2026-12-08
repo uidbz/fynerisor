@@ -4,6 +4,12 @@
 
 Fynerisor provides Risor script bindings for the Fyne GUI toolkit, allowing you to build cross-platform desktop applications using a simple scripting language.
 
+Scene pages run on one of two kernels: the classic sidecar kernel on **Risor v2**
+(`gui/scene`), or the **scene3** kernel on **Risor v3** (`gui/scene3`) where the
+host owns the page state and every event is one bounded, statically checked run.
+**Risor v3 is the way forward**; the classic kernel keeps working and is toward
+eventual deprecation ([docs/MIGRATION-V2-V3.md](docs/MIGRATION-V2-V3.md)).
+
 ## Features
 
 - 🎨 **Comprehensive Widgets** - 48+ widgets covering all common UI needs
@@ -13,6 +19,7 @@ Fynerisor provides Risor script bindings for the Fyne GUI toolkit, allowing you 
 - 📦 **Script Imports** - Load reusable code with namespace isolation
 - 🧭 **Browser Package** - Reusable browser UI that loads Risor scripts from URLs
 - 🎬 **Scenes & Designer** - Declarative JSON pages with x/y hotspots and layout containers, a WYSIWYG designer, and in-place editing (F4) in the browser
+- 🧮 **Two Page Kernels** - the same scene document with a classic Risor v2 sidecar, or with the **scene3** kernel on Risor v3: host-owned state, one bounded statically checked run per event returning `{state, actions}`. New page work targets v3
 - 🔧 **Embeddable** - Easy integration into Go applications
 - 🧵 **Concurrency** - Background tasks with thread-safe GUI updates
 - 📱 **Cross-Platform** - Linux, Windows, macOS, Android
@@ -470,6 +477,8 @@ Eventually I dream of making an other browser app, that incorporates the origina
 - [Tie Module](docs/TIE_MODULE.md) - Triple store database guide
 - [Changelog](CHANGELOG.md) - Version history
 - [Scene Documents](docs/SCENES.md) - Declarative pages: format, components, actions, scripting
+- [Scene3 Kernel](docs/SCENE3.md) - The Risor v3 page kernel: page program, events, actions, handles, `host()`, embedding, testing
+- [Risor v2 to v3](docs/MIGRATION-V2-V3.md) - Migration and support ladder: what is frozen, port recipe, idiom translation, v3 syntax rules
 - [Scene Designer](docs/DESIGNER.md) - The editor: gestures, inspector, architecture, embedding
 - [Direction](docs/DIRECTION.md) - Why documents and scripts coexist: one page model, two layers
 - [Convergence plan](docs/CONVERGENCE.md) - Connecting the document layer to production usage
@@ -482,7 +491,11 @@ Eventually I dream of making an other browser app, that incorporates the origina
 
 - Go 1.27+
 - Fyne v2.8+
-- Risor v2.2+
+- Risor v2.2+ (classic scripts and scene sidecars)
+- Risor `go/v3` (scene3 pages; currently pinned to `v3.0.0-rc.3`)
+
+Both Risor modules are separate dependencies and coexist in one binary, so a
+host can run classic and scene3 pages side by side while it migrates.
 
 ## License
 

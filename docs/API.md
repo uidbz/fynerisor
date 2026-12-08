@@ -1150,7 +1150,7 @@ embedding application (tie-browser registers the `tie.*` family).
 | `hyperlink` | Hyperlink | leaf | Input | text (string = Link), url (url = https://fyne.io) | tapped |  |
 | `icon` | Icon | leaf | Display | name (icon = info) | tapped |  |
 | `image` | Image | leaf | Display | src (asset = ), fill (enum = cover), alt (string = ) | tapped, doubleTapped, hoverIn, hoverOut |  |
-| `label` | Label | leaf | Display | text (text = ), bold (bool = false), italic (bool = false), mono (bool = false), align (enum = left), wrap (enum = word), truncation (enum = off) |  |  |
+| `label` | Label | leaf | Display | text (text = ), bold (bool = false), italic (bool = false), mono (bool = false), align (enum = left), wrap (enum = off), truncation (enum = off) |  |  |
 | `line` | Line | leaf | Shapes | color (color = #ffffff), width (number = 2) |  |  |
 | `link` | Scene link | leaf | Navigation | text (string = Open), to (sceneRef = ) | tapped |  |
 | `log` | Log | leaf | Data | text (text = ), maxLines (number = 1000) |  |  |
@@ -1165,8 +1165,8 @@ embedding application (tie-browser registers the `tie.*` family).
 | `slider` | Slider | leaf | Input | value (number = 0), min (number = 0), max (number = 100), step (number = 1) | changed |  |
 | `slot` | Script slot | leaf | Navigation | hint (string = Script fills this area) |  |  |
 | `stack` | Stack | ordered | Layout |  |  |  |
-| `table` | Table | leaf | Data | title (string = ), columns (options), pageSize (number = 10) | cellTapped |  |
-| `tabs` | Tabs | tabs | Layout | location (enum = top) |  |  |
+| `table` | Table | leaf | Data | title (string = ), columns (options), pageSize (number = 10), columnWidths (options), buttonColumns (options) | cellTapped |  |
+| `tabs` | Tabs | tabs | Layout | location (enum = top) | selected |  |
 | `text` | Canvas text | leaf | Display | text (text = ), size (number = 18), color (color = #ffffff), bold (bool = false), italic (bool = false), mono (bool = false), align (enum = left) |  |  |
 | `vbox` | Vertical box | ordered | Layout |  |  |  |
 | `vsplit` | Vertical split | slots | Layout | offset (number = 0.5) |  | leading, trailing |

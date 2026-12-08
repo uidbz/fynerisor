@@ -35,6 +35,19 @@ The browser accepts two page kinds:
 `browser.Config.RenderScene` displays it. Without a scene renderer a scene page
 reports an error instead of rendering.
 
+A scene page's *sidecar* runs on one of two kernels, and the choice is the
+host's, not the document format's:
+
+| Kernel | Sidecar language | Contract |
+|---|---|---|
+| classic (`gui/scene`) | Risor v2 | one long-running script, closures, `page.Bind`, node objects |
+| scene3 (`gui/scene3`) | Risor v3 | host-owned state, one checked run per event returning `{state, actions}` |
+
+The document is identical either way, so a page can move between kernels; hosts
+mark the choice in document `meta` (see [SCENE3.md](SCENE3.md), and
+[MIGRATION-V2-V3.md](MIGRATION-V2-V3.md) for the language direction: v3 is where
+new work goes).
+
 ## Document format
 
 The current format is `fynerisor.scene/1`.
@@ -310,6 +323,10 @@ Modes:
 
 ## Scripting
 
+This section describes the **classic** (Risor v2) sidecar; the v3 kernel's page
+program — entry points, state, actions, handles, `host()` — is in
+[SCENE3.md](SCENE3.md).
+
 A sidecar script is an ordinary Risor page script. The browser/CLI injects a
 `page` global for the run and, in the browser, a `scene` namespace scoped to the
 page URL:
@@ -503,5 +520,15 @@ binding, browser page kinds and Ctrl+E/F4 editing, CLI `check`/`scene`,
 standalone designer, tie store async indexing/thumbnails, tie components and
 tie-browser (including in-place sidecar editing).
 
+Implemented since: the scene3 page kernel (`gui/scene3`, PR #75) — the same
+document with a Risor v3 sidecar under a checked `{state, actions}` contract,
+embedded through `scene3.Open` and extended by hosts through `Config.Decls` —
+plus the renderer work it required (PR #74): table `cellTapped` and button
+columns, tabs `selected`, split offset/slot handling, the label `wrap` default
+(`off`), and quiet programmatic sets that no longer replay `changed`. Scene
+property bindings (`${expr}` against page state) and the `rows`/`append` verbs
+are on the v3 side.
+
 Roadmap: native pwplay/mpv playback in tie-browser, further component polish,
-and a decentralized asset/store backend.
+a decentralized asset/store backend, and the Risor v2 → v3 migration ladder
+([MIGRATION-V2-V3.md](MIGRATION-V2-V3.md)).

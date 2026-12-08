@@ -154,5 +154,34 @@ subset that can move from v2 to v3 later without changing the scene file.
 
 The designer's "+ handler" and "Edit handler" buttons use this convention:
 they name the call action and ask the host to open the handler
-(`designer.Options.EditHandler`). Handlers stay on Risor v2; the optional
-binding expressions are the part that may move to v3 later.
+(`designer.Options.EditHandler`).
+
+## The same convention on the v3 kernel
+
+The naming convention is kernel-independent; the wiring is not. On a scene3 page
+([SCENE3.md](SCENE3.md)):
+
+- the document routes an event with the same call action —
+  `{"do": "call", "handler": "on_<node>_<event>"}`;
+- the handler is an **exported constant** entry point, not a `let` in a
+  `page.Bind` block:
+
+  ```risor
+  export const on_inc_tapped = (doc: Doc, state: State, ev: Event): Outcome =>
+    ({state: {...state, count: state.count + 1},
+      actions: [{do: "set", node: "count", prop: "text",
+                 value: string(state.count + 1)}]});
+  ```
+
+- there is no `page.Bind`, no `page.BindValues` and no `page.RefreshBindings`:
+  `${name}` bindings evaluate against the page **state** record, and that
+  record is what handlers return, so an update needs no registration and no
+  refresh call;
+- the handler-rewrite tooling (`fynerisor handlers -write`,
+  `scene/handlers.ApplySidecar`) understands classic sidecars — a v3 sidecar
+  just needs its names to match the document's call actions, so the designer's
+  "+ handler" works unchanged while "Edit handler" opens an `export const`.
+
+That is the part of this convention that survives the migration: **node and
+event in the name, one function per node event, the document as the wiring
+table.** The `page.Bind` section and the closure-held state do not.

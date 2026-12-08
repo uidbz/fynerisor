@@ -20,6 +20,8 @@ Risor language bindings for the Fyne GUI framework.
 - [Scenes and the designer](SCENES.md)
 - [Scene handlers and the editor convention](HANDLERS.md)
 - [Scene designer guide](DESIGNER.md)
+- [Scene3: the Risor v3 page kernel](SCENE3.md)
+- [Risor v2 to v3: migration and support ladder](MIGRATION-V2-V3.md)
 - [Direction: documents + scripts, one model](DIRECTION.md)
 - [Convergence plan](CONVERGENCE.md)
 - [Widgets](#widgets)
@@ -88,8 +90,14 @@ fynerisor enables building cross-platform desktop applications using Risor scrip
 ## Version
 
 **Current Version**: 0.17.0
-**Risor Compatibility**: v2.2+ (arrow functions required)  
+**Risor Compatibility**: classic pages on Risor v2.2+ (arrow functions
+required); scene3 pages on Risor `go/v3` (currently `v3.0.0-rc.3`). Both
+interpreters are separate modules and coexist in one binary.
 **Fyne Compatibility**: v2.8+
+
+**Language direction**: new page work targets **Risor v3** (`gui/scene3`); the
+classic Risor v2 sidecar kernel (`gui/scene`) is supported and in maintenance,
+toward eventual deprecation. See [MIGRATION-V2-V3.md](MIGRATION-V2-V3.md).
 
 ### What's New in v0.8.2
 
@@ -371,7 +379,7 @@ configuration steps on the same path. SQL moved to opt-in subpackages
 (`core/db`, and `gui/db` for GUI runtimes), so importing gui no longer
 links database drivers.
 
-See [example 16-context-builder](examples/16-context-builder) for complete usage.
+See [example 16-context-builder](../examples/16-context-builder) for complete usage.
 
 ## Global Objects
 
@@ -1155,7 +1163,7 @@ than evaluated (issue #23).
 
 ## Examples
 
-See the [examples/](examples/) directory for complete working applications:
+See the [examples/](../examples/) directory for complete working applications:
 
 - **01-hello-world**: Basic setup with file-based script
 - **02-button-callback**: Interactive widgets and callbacks
@@ -1170,6 +1178,35 @@ See the [examples/](examples/) directory for complete working applications:
 - **09-toolbar**: Action toolbars with icons
 
 Each example includes a README with detailed explanations and usage patterns.
+
+## Scene kernels: classic and scene3
+
+A scene page is a `fynerisor.scene/1` document plus a sidecar script, and the
+sidecar runs on one of two kernels:
+
+| Kernel | Package | Language | Contract |
+|---|---|---|---|
+| classic | `gui/scene` | Risor v2 | one long-running script; closures live on; `page.Bind`, node objects, Risor data bindings |
+| scene3 | `gui/scene3` | Risor v3 (`risor/go/v3`) | host-owned state record; every event is one bounded, statically checked run returning `{state, actions}` |
+
+Both render the same document through `scene/render`, so the document is
+kernel-agnostic and a page can move between them. Which kernel a page gets is
+the embedding host's decision — in practice a marker in document `meta`
+(`kernel`, `state`, `initial`, `windowSize`) — and a host that lacks the v3
+kernel renders a v3 page data-only instead of blanking it.
+
+- [SCENE3.md](SCENE3.md) — the v3 guide: page program, events, actions,
+  handles, property bindings, `host()`, embedding through `scene3.Open`, host
+  extension via `Config.Decls`, testing.
+- [gui/scene3/README.md](../gui/scene3/README.md) — the package surface
+  (every exported type and method).
+- [MIGRATION-V2-V3.md](MIGRATION-V2-V3.md) — the support ladder, the port
+  recipe, idiom translation and the v3 syntax rules.
+
+```sh
+go run ./cmd/scene3-demo   # a live v3 host: taps, state, actions
+go run ./cmd/scene3-docs   # dump the surface the v3 checker exposes
+```
 
 ## Scenes and the designer
 
@@ -1186,7 +1223,9 @@ the designer edits them in place. A data-only scene runs no code at all.
   saving, the overlay architecture, embedding the editor and the current
   roadmap.
 - [API.md](API.md#scene-components) — the generated component/property table
-  and the `scene`, `scene.Page`, `scene.Node`, `scene.Doc` script API.
+  and the `scene`, `scene.Page`, `scene.Node`, `scene.Doc` script API (the
+  classic kernel's script surface; the v3 contract is typed by
+  [gui/scene3/README.md](../gui/scene3/README.md)).
 
 ```sh
 fynerisor check page.scene.json
@@ -1325,6 +1364,11 @@ Each Fyne widget is wrapped in a Risor object that:
 Widget callbacks run on the script's own VM goroutine, queued through `gui/vmexec` — never on Fyne's UI thread, which never blocks. Script access to Fyne objects is routed to the UI thread. See [CONCURRENCY.md](CONCURRENCY.md).
 
 ## Risor v2 Syntax
+
+These notes apply to **classic** scripts (`page.risor`, `index.risor` and other
+Risor v2 pages). New pages should be written on the v3 kernel
+([SCENE3.md](SCENE3.md)); v3 is a different language, not a rename of v2 — its
+rules and the migration path are in [MIGRATION-V2-V3.md](MIGRATION-V2-V3.md).
 
 Key syntax notes for Risor v2:
 

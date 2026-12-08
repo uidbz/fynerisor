@@ -90,7 +90,8 @@ func TestValueWidgetsDoNotFireAtProgrammaticSet(t *testing.T) {
 	}
 }
 
-func TestButtonTapRoutesToCaller(t *testing.T) {	test.NewApp()
+func TestButtonTapRoutesToCaller(t *testing.T) {
+	test.NewApp()
 	doc := &scene.Document{Format: "fynerisor.scene/1", Title: "t", Root: &scene.Node{
 		ID: "root", Type: "vbox",
 		Children: []*scene.Node{{ID: "b1", Type: "button",

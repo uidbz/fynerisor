@@ -117,3 +117,42 @@ scripted page serializable, designer-editable and diffable — full convergence
 with one runtime. This is the endgame, deliberately postponed: M1–M3 in
 CONVERGENCE.md must prove the document model against production data-tool
 workloads first.
+
+## The kernel axis: Risor v2 and Risor v3 (settled 2026-12-08)
+
+The doctrine above is about *layers* — document, sidecar, widget API. It says
+nothing about which **language** the sidecar speaks, and that turned out to be a
+second axis: a scene page can be run by the classic kernel (`gui/scene`, Risor
+v2) or by the scene3 kernel (`gui/scene3`, Risor v3). The same document, the
+same renderer, two contracts:
+
+> **classic**: one long-running script; closures live on; the script reaches the
+> page through `page.Bind` and node objects.
+> **scene3**: the host owns a state record; every event is one bounded,
+> statically checked run returning `{state, actions}`; nothing outlives a run.
+
+The direction is now settled: **Risor v3 is the way forward, and Risor v2 is
+toward deprecation.** That refines rather than reverses this document:
+
+- **"Script pages are a supported page kind forever"** still holds. What is
+  deprecated is one *language* for writing them, not the kind. The escape hatch
+  stays; only its compiler moves.
+- **The shared-substrate argument is unchanged and cuts the same way.**
+  `vmexec`, `guithread`, `vmguard`, `objattrs` and the threading model stay.
+  Retiring the v2 sidecar bindings removes a thin wrapper layer
+  (`gui/scene`'s script bindings), not the expensive machinery — and v3 needs
+  that machinery more, not less, because its runs are marshalled through the
+  same UI-goroutine discipline with an added step envelope.
+- **The complexity-budget rules gain a clause.** The sidecar is the pressure
+  valve, and the valve now runs on v3: new scene verbs (`rows`, `append`) land
+  where the contract is checked, and a document feature that could only be
+  expressed as a v2 closure does not enter the document format at all.
+- **The long game gains a companion.** "Scripts building scenes" (so every
+  page is serializable and diffable) and "the sidecar speaks v3" (so every page
+  is analysable and bounded) converge on the same property: a page is data plus
+  a checked program. That is the endgame, and it is now reachable without
+  touching the document format.
+
+Migration policy, the idiom translation and the port recipe are in
+[MIGRATION-V2-V3.md](MIGRATION-V2-V3.md); the kernel guide is in
+[SCENE3.md](SCENE3.md).
