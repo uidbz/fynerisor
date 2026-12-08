@@ -178,9 +178,8 @@ func init() {
 		return object.Nil, nil
 	})
 	popUpAttrs.Define("Move").
-		Args("arg1",
-			"arg2",
-		).Returns("nil").Impl(func(obj *PopUp, ctx context.
+		Args("x", "y").
+		Returns("nil").Impl(func(obj *PopUp, ctx context.
 		Context, args ...object.Object) (object.
 		Object, error) {
 		x, err := object.AsFloat(args[0])
@@ -195,9 +194,8 @@ func init() {
 		guithread.Do(func() { obj.instance.Move(fyne.NewPos(float32(x), float32(y))) })
 		return object.Nil, nil
 	})
-	popUpAttrs.Define("Resize").Args("arg1",
-		"arg2",
-	).Returns("nil").
+	popUpAttrs.Define("Resize").Args("width", "height").
+		Returns("nil").
 		Impl(func(obj *PopUp, ctx context.Context, args ...object.Object) (object.
 			Object, error) {
 			w, err := object.AsFloat(args[0])

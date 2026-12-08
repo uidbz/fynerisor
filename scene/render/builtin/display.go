@@ -25,7 +25,10 @@ func newLabel(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 			Monospace: bc.Bool(n, "mono", false),
 		}
 		l.Alignment = render.TextAlign(bc.Str(n, "align", "left"))
-		l.Wrapping = render.TextWrap(bc.Str(n, "wrap", "word"))
+		// Default no wrapping, like classic widget labels: a WRAPPED fyne
+		// label reports a one-character MinSize, which collapses its slot
+		// inside box/border layouts and lets neighbours draw over it.
+		l.Wrapping = render.TextWrap(bc.Str(n, "wrap", "off"))
 		l.Truncation = render.TextTruncate(bc.Str(n, "truncation", "off"))
 		l.Refresh()
 	}
@@ -321,16 +324,33 @@ func newCheck(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	}), nil
 }
 
+// setQuiet performs a programmatic value set with fyne's change callback
+// inert. fyne fires OnChanged for host-driven sets too — Select.SetSelected
+// fires even when nothing changes — so a build-time initial value or a
+// setProps action would otherwise replay the document's own `changed`
+// handler at the page (a filter select re-fetching at boot; a handler that
+// writes its own select looping). The `changed` wiring is for user input
+// only.
+func setQuiet(live *bool, set func()) {
+	*live = false
+	set()
+	*live = true
+}
+
 func newSelect(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	opts := bc.List(n, "options")
+	var live bool
 	sel := widget.NewSelect(opts, func(s string) {
-		bc.Emit(n.ID, "changed", map[string]any{"value": s})
+		if live {
+			bc.Emit(n.ID, "changed", map[string]any{"value": s})
+		}
 	})
 	sel.SetSelected(bc.Str(n, "selected", ""))
+	live = true
 	return newLeaf(sel, func(n *scene.Node, f scene.Fields) error {
 		sel.Options = bc.List(n, "options")
 		if fields(f).has("selected", "options") {
-			sel.SetSelected(bc.Str(n, "selected", ""))
+			setQuiet(&live, func() { sel.SetSelected(bc.Str(n, "selected", "")) })
 		}
 		sel.Refresh()
 		return nil
@@ -338,14 +358,18 @@ func newSelect(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 }
 
 func newRadio(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
+	var live bool
 	rg := widget.NewRadioGroup(bc.List(n, "options"), func(s string) {
-		bc.Emit(n.ID, "changed", map[string]any{"value": s})
+		if live {
+			bc.Emit(n.ID, "changed", map[string]any{"value": s})
+		}
 	})
 	rg.SetSelected(bc.Str(n, "selected", ""))
+	live = true
 	return newLeaf(rg, func(n *scene.Node, f scene.Fields) error {
 		rg.Options = bc.List(n, "options")
 		if fields(f).has("selected", "options") {
-			rg.SetSelected(bc.Str(n, "selected", ""))
+			setQuiet(&live, func() { rg.SetSelected(bc.Str(n, "selected", "")) })
 		}
 		rg.Refresh()
 		return nil
@@ -357,16 +381,20 @@ func newSlider(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	max := bc.Num(n, "max", 100)
 	s := widget.NewSlider(min, max)
 	s.Step = bc.Num(n, "step", 1)
-	s.SetValue(bc.Num(n, "value", 0))
+	var live bool
 	s.OnChanged = func(v float64) {
-		bc.Emit(n.ID, "changed", map[string]any{"value": v})
+		if live {
+			bc.Emit(n.ID, "changed", map[string]any{"value": v})
+		}
 	}
+	s.SetValue(bc.Num(n, "value", 0))
+	live = true
 	return newLeaf(s, func(n *scene.Node, f scene.Fields) error {
 		s.Min = bc.Num(n, "min", 0)
 		s.Max = bc.Num(n, "max", 100)
 		s.Step = bc.Num(n, "step", 1)
 		if fields(f).has("value") {
-			s.SetValue(bc.Num(n, "value", 0))
+			setQuiet(&live, func() { s.SetValue(bc.Num(n, "value", 0)) })
 		}
 		s.Refresh()
 		return nil

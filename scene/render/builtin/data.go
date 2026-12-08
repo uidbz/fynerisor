@@ -293,11 +293,14 @@ func (l *fieldLive) DropSpot(local fyne.Position) (render.DropSpot, bool) {
 // apps keep one look. Rows live in the component and are fed through the
 // render.RowModel capability; the TableWidget getters page over them.
 type tableLive struct {
-	bc   *render.BuildContext
-	tw   *tablewidget.TableWidget
-	cols []string
-	rows [][]string
-	id   string
+	bc      *render.BuildContext
+	tw      *tablewidget.TableWidget
+	cols    []string
+	rows    [][]string
+	lastTd  *tablewidget.TableData // currentData: the page() result the table pages over
+	widths  []string               // columnWidths prop: px strings, "" = auto
+	btnCols []string               // buttonColumns prop: column TITLES rendered as buttons
+	id      string
 }
 
 func newTable(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
@@ -321,7 +324,90 @@ func newTable(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 			"text": c.Text(), "dataRow": dataRow,
 		})
 	}
+	l.widths = bc.List(n, "columnWidths")
+	l.applyWidths()
+	// Button columns switch the flextable into its widget mode (the same
+	// path the classic script tables use): cells become real widgets, and
+	// a button's tap emits the very same cellTapped event a text cell tap
+	// would — the reducer cannot tell them apart. This is a build-time
+	// property: flextable has no way back to string mode, so Update does
+	// not toggle it.
+	l.btnCols = bc.List(n, "buttonColumns")
+	if len(l.btnCols) > 0 {
+		ft := tw.GetFlexTable()
+		ft.SetCreateCell(l.createCell)
+		ft.SetUpdateCell(l.updateCell)
+	}
 	return l, nil
+}
+
+// applyWidths sets column widths from the columnWidths prop; entries are
+// pixel numbers as strings, empty (or unparseable) means auto.
+func (l *tableLive) applyWidths() {
+	for i, w := range l.widths {
+		f, err := strconv.ParseFloat(strings.TrimSpace(w), 64)
+		if err != nil || f <= 0 {
+			continue
+		}
+		l.tw.SetColumnWidth(i, float32(f))
+	}
+}
+
+func (l *tableLive) isBtnCol(name string) bool {
+	for _, c := range l.btnCols {
+		if c == name {
+			return true
+		}
+	}
+	return false
+}
+
+// createCell/updateCell: widget-mode cells for button columns. Buttons
+// (re)bind their tap to the cell they currently display on every data
+// generation, so paging, filtering and sorting re-point them at the right
+// source row exactly like the text-cell OnClick path does.
+func (l *tableLive) createCell(col, _ int) fyne.CanvasObject {
+	if l.isBtnCol(l.colName(col)) {
+		return widget.NewButton("", nil)
+	}
+	return widget.NewLabel("")
+}
+
+func (l *tableLive) updateCell(col, row int, obj fyne.CanvasObject) {
+	// row is the flextable's mapped row: filter mapping already applied,
+	// so it indexes the page data (currentData) the table pages over —
+	// sort reorders that object in place, and its RowIds are the very
+	// ones the OnClick path reads.
+	td := l.lastTd
+	if td == nil || col < 0 || col >= len(td.Columns) || row < 0 || row >= td.RowCount() {
+		return
+	}
+	text := td.Get(col, row)
+	dataRow := row
+	if ids := td.RowIds; len(ids) == td.RowCount() {
+		if r, err := strconv.Atoi(ids[row]); err == nil {
+			dataRow = r
+		}
+	}
+	switch o := obj.(type) {
+	case *widget.Button:
+		o.SetText(text)
+		// "-" is the app convention for "this action does not apply to
+		// this row" (a job without output, an image without docs).
+		if text == "" || text == "-" {
+			o.Disable()
+		} else {
+			o.Enable()
+		}
+		column := l.colName(col)
+		o.OnTapped = func() {
+			l.bc.Emit(l.id, "cellTapped", map[string]any{
+				"column": column, "text": text, "dataRow": dataRow,
+			})
+		}
+	case *widget.Label:
+		o.SetText(text)
+	}
 }
 
 // tablePageSize reads pageSize clamped to the spec range (1..1000).
@@ -336,6 +422,8 @@ func (l *tableLive) Update(n *scene.Node, _ scene.Fields) error {
 	// the script fed with SetRows.
 	l.tw.Title = l.bc.Str(n, "title", "")
 	l.cols = l.bc.List(n, "columns")
+	l.widths = l.bc.List(n, "columnWidths")
+	l.applyWidths()
 	l.tw.SetPageSize(tablePageSize(l.bc, n)) // refreshes
 	return nil
 }
@@ -382,6 +470,7 @@ func (l *tableLive) page(offset, limit int) *tablewidget.TableData {
 		width = max(width, len(r))
 	}
 	if width == 0 {
+		l.lastTd = td
 		return td
 	}
 	names := l.columnNames(width)
@@ -392,6 +481,7 @@ func (l *tableLive) page(offset, limit int) *tablewidget.TableData {
 		td.AddStringRow(names, cells)
 		td.RowIds = append(td.RowIds, strconv.Itoa(offset+i))
 	}
+	l.lastTd = td
 	return td
 }
 

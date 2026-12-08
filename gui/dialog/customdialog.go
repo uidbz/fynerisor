@@ -128,10 +128,7 @@ func init() {
 
 		})
 	customDialogAttrs.
-		Define(
-			"Resize").Args("arg1",
-
-		"arg2").Returns("nil").Impl(func(obj *CustomDialog, ctx context.Context, args ...object.
+		Define("Resize").Args("width", "height").Returns("nil").Impl(func(obj *CustomDialog, ctx context.Context, args ...object.
 		Object) (object.Object, error) {
 		width, err :=
 			object.AsFloat(args[0])
