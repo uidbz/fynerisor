@@ -9,6 +9,10 @@ The page-model doctrine (document + sidecar, with the widget API as substrate)
 is unchanged; see [DIRECTION.md](DIRECTION.md). This is the *language* axis:
 the same document, run by a different kernel.
 
+**In one sentence:** port a page when it benefits from checked code, bounded
+events, or explicit state; keep working classic pages as they are. The new
+page contract is [SCENE3.md](SCENE3.md); this document is the bridge.
+
 ## The ladder
 
 | | classic kernel (`gui/scene`, Risor v2) | scene3 kernel (`gui/scene3`, Risor v3) |
@@ -55,7 +59,9 @@ steps:
 1. **Keep the document.** Add the kernel marker block (`kernel`,
    `kernelVersion`, `state`, `initial`, `windowSize`) and move per-deployment
    configuration (servers, URLs, endpoints) into `meta.initial`. Rename the
-   sidecar to `page3.risor`.
+   sidecar to `page3.risor`. The host passes `state` to `Config.StateText`; a
+   small page can omit it and start with `map<any>`, but a typed record is what
+   catches field typos at page open.
 2. **Handlers become entry points.** Each `page.Bind` handler
    `on_<node>_<event>` becomes `export const on_<node>_<event> =
    (doc: Doc, state: State, ev: Event): Outcome => ...`, wired by the document's
@@ -79,7 +85,7 @@ steps:
 
 | v2 classic sidecar | v3 scene3 |
 |---|---|
-| `require(["v0.10", "@gui", "@scene"])` | nothing (version pinned by the host) |
+| `require(["v0.17", "@gui", "@scene"])` | nothing (version pinned by the host) |
 | `page.Bind({on_x_tapped})` | the document: `{"do": "call", "handler": "on_x_tapped"}` → `export const on_x_tapped` |
 | `let count = 0` mutated by handlers | the state record: `{state: {...state, count: state.count + 1}, ...}` |
 | `page.Node("t").SetText("x")` | `{do: "set", node: "t", prop: "text", value: "x"}` or `node("t").set("text", "x")` |

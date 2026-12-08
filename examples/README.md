@@ -2,6 +2,10 @@
 
 This directory contains example applications demonstrating how to use the fynerisor package.
 
+Most examples are **classic Risor v2** widget scripts. For the recommended
+Risor v3 scene-page model, start with **46-scene3-page** and the
+[Scene3 guide](../docs/SCENE3.md).
+
 ## Running the Examples
 
 Each example is a standalone Go program. Navigate to the example directory and run:
@@ -15,7 +19,7 @@ go run main.go
 
 Before running the examples, ensure you have:
 
-1. **Go 1.21 or later** installed
+1. **Go 1.27 or later** installed
 2. **Fyne system dependencies** - see [Fyne Prerequisites](https://docs.fyne.io/started/)
    - Linux: `xorg-dev` or `wayland-dev` packages
    - Windows: C compiler (e.g., TDM-GCC or MSYS2)
@@ -67,12 +71,13 @@ Each example has its own README with detailed explanation. Browse the directorie
 - **41-table-header-levels** - Two-row (hierarchical) table header from a tie table (requires tie-triplestore)
 - **42-interactive-charts** - Hover tooltips, tap/right-click callbacks, zoom/pan, live toggles, and SVG export on canvas-based charts
 - **43-embedded-canvas-object** - Embed a Risor script as a `CanvasObject` inside a host Fyne application
-- **44-scene-page** - Declarative scene page (x/y hotspots, containers, actions) with a sidecar script
+- **44-scene-page** - Declarative scene page (x/y hotspots, containers, actions) with a classic sidecar script
 - **45-scene-designer** - Embed the WYSIWYG scene designer in a host application
+- **46-scene3-page** - Minimal Risor v3 scene page: document + page program + Go host (`{state, actions}`)
 
 ## Example Structure
 
-Each example follows this structure:
+Most examples follow this structure:
 
 ```
 example-name/
@@ -80,6 +85,10 @@ example-name/
 ├── script.risor     # Risor script that builds the UI
 └── README.md        # Detailed explanation and concepts
 ```
+
+Scene examples instead have a document (`*.scene.json`) plus a sidecar
+(`page.risor` for classic, `page3.risor` for scene3). Example 46 embeds the
+document and program in the Go binary, so it runs from any directory.
 
 ## Common Patterns
 

@@ -151,7 +151,7 @@ Enable with `gui.With*()` options in your application:
 
 - **http** - HTTP client (WithHTTP)
 - **os** - File system operations (WithOS)
-- **sql** - Database access (WithSQL)
+- **sql** - Database access (`db.WithSQL()` from `core/db` or `gui/db`)
 - **strings** - String utilities (WithStrings)
 - **filepath** - Path manipulation (WithFilepath)
 - **time** - Time operations (WithTime)

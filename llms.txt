@@ -25,14 +25,14 @@ Version: 0.17.0 · Risor v2.2+ (classic) · Risor go/v3 rc.3 (scene3) · Fyne v2
 
 ## Documentation
 
-- [README.md](README.md): entry point — quick start, library usage (Go host examples), configuration options, module table, CLI, concurrency summary.
-- [docs/README.md](docs/README.md): the full guide — every module's functions, script imports, options, architecture, testing.
+- [README.md](README.md): front door — the three ways to build (scene3 page, classic widgets, headless), quick starts, library usage, modules, CLI, doc index. Start here for a human-readable overview.
+- [docs/README.md](docs/README.md): the full classic-widget guide — window object, widget/container map, modules, embedding, CLI, concurrency, testing, architecture, Risor v2 syntax.
 - [docs/API.md](docs/API.md): **authoritative generated API reference** (all script-visible types and attributes; `fynerisor docs [--json]` regenerates; CI fails on drift).
 - [docs/CONCURRENCY.md](docs/CONCURRENCY.md): threading model — the VM goroutine, guithread marshalling, `go()` semantics, host-side `Window.Do`.
 - [docs/TIE_MODULE.md](docs/TIE_MODULE.md): the Tie triple-store module.
 - [docs/SCENES.md](docs/SCENES.md): declarative scene documents — placement/scaling, components, actions, sidecar scripting, stores, security, tie-browser model.
-- [docs/SCENE3.md](docs/SCENE3.md): the Risor v3 page kernel — page program (entry points, `{state, actions}`), events, actions, handles, property bindings, `host()`/`HostBase`, embedding via `scene3.Open`, host extension through `Config.Decls`, testing.
-- [gui/scene3/README.md](gui/scene3/README.md): the scene3 package surface — every exported type, method and prop (authoritative for the v3 contract).
+- [docs/SCENE3.md](docs/SCENE3.md): the human guide to the Risor v3 page kernel — mental model, complete example, boot order, state/events/actions, handles, property bindings, `host()`/`HostBase`, embedding via `scene3.Open`, limits, testing, gotchas.
+- [gui/scene3/README.md](gui/scene3/README.md): the scene3 package reference — Config fields, Open/New, Page methods, script environment, HostDecl, threading, tests.
 - [docs/MIGRATION-V2-V3.md](docs/MIGRATION-V2-V3.md): the v2 → v3 ladder, port recipe, idiom translation table, v3 syntax rules and the porting traps found in production.
 - [docs/DESIGNER.md](docs/DESIGNER.md): the in-place scene designer — gestures, inspector, architecture, embedding, status/roadmap.
 - [docs/EXAMPLES.md](docs/EXAMPLES.md): worked example walkthroughs.
@@ -49,14 +49,18 @@ Version: 0.17.0 · Risor v2.2+ (classic) · Risor go/v3 rc.3 (scene3) · Fyne v2
 
 ## Examples and code
 
-- [examples/](examples/): runnable example apps, each with a README (start with `examples/hello.risor` and `examples/01-hello-world`).
+- [examples/](examples/): runnable example apps, each with a README. Start with `examples/01-hello-world` (classic) and `examples/46-scene3-page` (Risor v3).
 - [core/](core/): headless runtime (no GUI deps; static-build friendly).
 - [gui/](gui/): Fyne GUI runtime, widget/container/canvas/chart/binding wrappers.
+- [gui/scene/](gui/scene/): classic scene kernel (Risor v2 sidecars).
+- [gui/scene3/](gui/scene3/): scene3 kernel (Risor v3 pages).
 - [scene/](scene/): headless scene document model, specs, validation, ops/history, stores.
+- [scene/render/](scene/render/): shared Fyne renderer for both kernels and the designer.
 - [designer/](designer/): the WYSIWYG scene editor (Fyne).
 - [modules/](modules/): Risor modules — http, sql, os, io, json, csv, exec, tie, time, strings, filepath.
-- [cmd/fynerisor/](cmd/fynerisor/): CLI — `run`, `check` (scripts and scenes), `analyze`, `docs`, `scene`.
+- [cmd/fynerisor/](cmd/fynerisor/): CLI — `run`, `check`, `analyze`, `docs`, `scene`, `handlers`.
 - [cmd/fynerisor-designer/](cmd/fynerisor-designer/): standalone scene designer.
+- [cmd/scene3-demo/](cmd/scene3-demo/): reference scene3 host (`go run ./cmd/scene3-demo`).
 
 ## Contributing
 

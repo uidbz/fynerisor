@@ -168,4 +168,4 @@ The application will show a text input field with buttons to transform text usin
 ## See Also
 
 - Example 16-context-builder: Using modules in headless (non-GUI) contexts
-- [Module System Documentation](../../docs/MODULES.md) (if available)
+- [Module guide](../../docs/README.md#modules) — options, capability presets, and module functions

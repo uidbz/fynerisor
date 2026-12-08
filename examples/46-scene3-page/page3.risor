@@ -1,0 +1,22 @@
+// A scene3 page program. Every event is one exported function that receives
+// (document, state, event) and returns {state, actions}. Nothing is held
+// between runs: the host owns the state.
+
+export const init = (doc: Doc, state: State): Outcome => ({
+  state: state,
+  actions: [
+    {do: "set", node: "count", prop: "text", value: "count: " + string(state.count)},
+  ],
+});
+
+export const on_inc_tapped = (doc: Doc, state: State, ev: Event): Outcome => ({
+  state: {...state, count: state.count + 1},
+  actions: [
+    {do: "set", node: "count", prop: "text", value: "count: " + string(state.count + 1)},
+  ],
+});
+
+export const on_reset_tapped = (doc: Doc, state: State, ev: Event): Outcome => ({
+  state: {...state, count: 0},
+  actions: [{do: "set", node: "count", prop: "text", value: "count: 0"}],
+});

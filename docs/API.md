@@ -5,6 +5,10 @@ registries (issue #38) — this file is the authoritative list of script-visible
 types and their attributes. Do not edit by hand; CI fails if it drifts from
 the code.
 
+This reference covers the classic (Risor v2) widget API and the classic
+scene binding. Risor v3 scene pages have a typed page contract instead;
+see `docs/SCENE3.md` and `gui/scene3/README.md`.
+
 Property entries are read by name (`t.Text`); callable entries are invoked
 with parentheses (`t.SetText(x)`).
 

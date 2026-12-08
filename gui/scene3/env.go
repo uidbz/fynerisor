@@ -9,11 +9,17 @@ import (
 	renderbuiltin "github.com/uidbz/fynerisor/scene/render/builtin"
 )
 
+// DefaultStateText is the state type used when Config.StateText is empty:
+// an untyped record. Prefer a typed record for real pages; the default keeps
+// the first page and small demos free of type boilerplate.
+const DefaultStateText = "map<any>"
+
 // Config configures one v3 scene page.
 type Config struct {
 	// StateText is the Risor type text of the page's state record, e.g.
 	// "{count: int, status: string}". The host stores this value between
-	// events; programs receive and return it. Required.
+	// events; programs receive and return it. Empty means DefaultStateText
+	// (map<any>); a typed record turns state typos into compile errors.
 	StateText string
 
 	// InitialState is the state at page start; it must conform to

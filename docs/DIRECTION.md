@@ -18,9 +18,11 @@ in [CONVERGENCE.md](CONVERGENCE.md).
   content-addressed, what diffs and links are computed over, and what can be
   rendered with zero code execution.
 - The **sidecar script** is the *behaviour*: event handlers, live data,
-  anything clever. It runs on the same `vmexec`/`guithread` machinery as any
-  other fynerisor run and reaches the page through the `scene` Risor bindings
-  (`gui/scene`).
+  anything clever. It runs on one of two kernels: classic (`gui/scene`, Risor
+  v2: `page.Bind`, closures, node objects) or **scene3** (`gui/scene3`, Risor
+  v3: host-owned state, one checked run per event returning `{state,
+  actions}`). New page behaviour targets scene3; the classic kernel remains
+  supported for existing pages.
 - The **raw widget API** (`gui/widget`, `gui/container`, …) is the substrate:
   hosts embed it directly (app chrome, embedding runtimes, scripted tooling),
   sidecars use it for the parts of a page the document cannot express, and

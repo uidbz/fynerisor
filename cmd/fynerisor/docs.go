@@ -67,6 +67,9 @@ func renderMarkdown(specs []objattrs.TypeSpecs) string {
 	b.WriteString("registries (issue #38) — this file is the authoritative list of script-visible\n")
 	b.WriteString("types and their attributes. Do not edit by hand; CI fails if it drifts from\n")
 	b.WriteString("the code.\n\n")
+	b.WriteString("This reference covers the classic (Risor v2) widget API and the classic\n")
+	b.WriteString("scene binding. Risor v3 scene pages have a typed page contract instead;\n")
+	b.WriteString("see `docs/SCENE3.md` and `gui/scene3/README.md`.\n\n")
 	b.WriteString("Property entries are read by name (`t.Text`); callable entries are invoked\n")
 	b.WriteString("with parentheses (`t.SetText(x)`).\n\n")
 

@@ -73,13 +73,10 @@
 //	import "github.com/uidbz/fynerisor/gui"
 //
 //	func main() {
-//	    fw := gui.NewApp("Hello",
-//	        gui.WithHTTP(),
-//	        gui.WithSQL(),
-//	    )
+//	    fw := gui.NewApp("Hello", gui.WithHTTP())
 //
 //	    script := `
-//	        require(["v0.5", "@gui", "@http"])
+//	        require(["v0.17", "@gui", "@http"])
 //
 //	        let btn = widget.NewButton("Click Me", () => {
 //	            window.SetStatus("Button clicked!")
@@ -125,13 +122,16 @@
 //	    )
 //
 //	    script := `
-//	        require(["v0.4", "@http", "@sql"])
+//	        require(["v0.17", "@http", "@sql"])
 //	        let response = http.get("https://api.example.com/data")
 //	        print(response.json())
 //	    `
 //
-//	    ctx.LoadScript(script)
-//	    ctx.Eval()
+//	    result, err := ctx.Eval(script)
+//	    if err != nil {
+//	        log.Fatal(err)
+//	    }
+//	    fmt.Println(result)
 //	}
 //
 // The core package excludes all GUI code, allowing your binary to be statically linked
@@ -156,8 +156,8 @@
 //
 // Scripts can declare version and module requirements:
 //
-//	require(["v0.8", "@sql", "@http"])  // Multiple requirements
-//	require("v0.8.0")                   // Minimum version
+//	require(["v0.17", "@sql", "@http"]) // Multiple requirements
+//	require("v0.17.0")                  // Minimum version
 //	require("@sql")                     // Module must be enabled
 //
 // # Global Objects
@@ -184,7 +184,7 @@
 //
 //	fw := gui.NewApp("My App",
 //	    gui.WithHTTP(),           // HTTP client
-//	    gui.WithSQL(),            // Database connectivity
+//	    guidb.WithSQL(),          // Database connectivity (import ".../gui/db")
 //	    gui.WithTie(),            // Tie triple store database
 //	    gui.WithOS(),             // OS utilities
 //	    gui.WithIO(),             // File I/O (cp, etc.)
@@ -225,19 +225,21 @@
 //
 // # Thread Safety
 //
-// The Risor VM is single-threaded and NOT thread-safe. All widget callbacks
-// execute synchronously in the UI thread. Never spawn goroutines or use
-// async patterns inside callbacks.
+// A Risor VM is single-threaded. Script code and widget callbacks run on the
+// run's VM goroutine; widget methods marshal their own work to Fyne's UI
+// thread, and Fyne getters use a synchronous call with a last-known fallback.
+// Never enter the VM from a goroutine of your own; host work reports back
+// through a callback/event. go(fn) queues fn on the same VM goroutine and is
+// not parallel execution.
 //
-// See CONCURRENCY.md for detailed information about the race condition bug
-// that was fixed in v0.2.0.
+// See docs/CONCURRENCY.md for the full model.
 //
 // # SQL Module
 //
 // The SQL module supports MySQL, PostgreSQL, SQLite, and SQL Server.
 // For headless core contexts it is opt-in via the core/db subpackage
 // (db.WithSQL()), so binaries that do not use databases do not link the
-// database drivers. GUI contexts use gui.WithSQL() as before:
+// database drivers. GUI contexts use db.WithSQL() from the gui/db subpackage:
 //
 //	let conn = sql.connect("sqlite3::memory:")
 //	conn.exec("CREATE TABLE users (id INT, name TEXT)")

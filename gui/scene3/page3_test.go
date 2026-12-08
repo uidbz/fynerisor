@@ -221,6 +221,58 @@ func TestCounterPage(t *testing.T) {
 	}
 }
 
+// TestUntypedStateDefault: Config.StateText is optional. Without it the state
+// is map<any>, so a page can start with a plain record and add a typed state
+// once its shape settles. Record spread keeps the update short.
+func TestUntypedStateDefault(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	script := `export const onTap = (doc: Doc, state: State): Outcome => ({
+  state: {...state, count: state.count + 1},
+  actions: [{do: "set", node: "title", prop: "text",
+             value: "Count: " + string(state.count + 1)}],
+});`
+	page, err := scene3.New([]byte(counterDoc), script, scene3.Config{
+		Version:      "3.0",
+		InitialState: map[string]any{"count": int64(0)},
+	})
+	if err != nil {
+		t.Fatalf("New without StateText: %v", err)
+	}
+	defer page.Close()
+	if err := page.Init(context.Background()); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+
+	w := test.NewWindow(page.View())
+	defer w.Close()
+	w.Resize(fyne.NewSize(300, 240))
+
+	if err := page.Dispatch(context.Background(), "onTap", nil); err != nil {
+		t.Fatalf("Dispatch onTap: %v", err)
+	}
+	if got := labelOf(t, page, "title").Text; got != "Count: 1" {
+		t.Errorf("label = %q, want Count: 1", got)
+	}
+	state, ok := page.State().(map[string]any)
+	if !ok {
+		t.Fatalf("state is %T, want map[string]any", page.State())
+	}
+	switch got := state["count"].(type) {
+	case int64:
+		if got != 1 {
+			t.Errorf("state.count = %v, want 1", got)
+		}
+	case float64:
+		if got != 1 {
+			t.Errorf("state.count = %v, want 1", got)
+		}
+	default:
+		t.Errorf("state.count = %v (%T), want a number", got, got)
+	}
+}
+
 // TestStaticCheckCatchesFieldMistake proves the headline reliability win:
 // a wrong field name in the page script is a compile error, not a runtime
 // surprise.

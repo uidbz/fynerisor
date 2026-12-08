@@ -1,0 +1,18 @@
+{
+  "format": "fynerisor.scene/1",
+  "title": "Counter",
+  "root": {
+    "id": "root",
+    "type": "vbox",
+    "children": [
+      {"id": "title", "type": "label", "props": {"text": "A Risor v3 scene page", "bold": true}},
+      {"id": "count", "type": "label", "props": {"text": "count: 0"}},
+      {"id": "inc", "type": "button", "props": {"text": "Increment", "importance": "high"},
+       "on": {"tapped": [{"do": "call", "handler": "on_inc_tapped"}]}},
+      {"id": "reset", "type": "button", "props": {"text": "Reset"},
+       "on": {"tapped": [{"do": "call", "handler": "on_reset_tapped"}]}},
+      {"id": "hint", "type": "label", "props": {"wrap": "word", "text":
+        "The document is layout and wiring. page3.risor is behaviour: each event is one checked run returning {state, actions}."}}
+    ]
+  }
+}

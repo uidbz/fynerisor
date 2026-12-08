@@ -1,8 +1,8 @@
-// Package scene3 hosts scene pages on Risor v3. It is the Track-2 prototype
-// from the Risor v3 migration plan: the host owns all state, each event runs
-// one compiled entry point (risor.Program.CallRecord), and the program's
-// result is data — the next state plus a list of actions the host applies
-// through the existing scene/render layer. No script closure outlives a run.
+// Package scene3 hosts scene documents on Risor v3. The host owns all state,
+// each event runs one compiled entry point (risor.Program.CallRecord), and the
+// program's result is data — the next state plus a list of actions the host
+// applies through the existing scene/render layer. No script closure outlives
+// a run.
 //
 // The pattern is Risor v3's 03-host.md 3.2.5 ("hosts that live long"):
 //
@@ -19,9 +19,9 @@
 // every run, and node().on/off register named entry points dynamically (the
 // handler name is data; no script closure outlives a run).
 //
-// This is experimental: the v2 kernel (gui/scene) is unchanged and is the
-// supported path. scene3 imports github.com/deepnoodle-ai/risor/go/v3 under
-// the alias risor3; it coexists with the v2 kernel in one binary.
+// Risor v3 is the direction for new page behaviour. The classic v2 kernel
+// (gui/scene) remains supported for existing pages; both render the same
+// document and can coexist in one binary. The guide is docs/SCENE3.md.
 package scene3
 
 // Type-text for the page contract, as Risor v3 type text. The document tree

@@ -85,7 +85,7 @@ type queuedCall struct {
 // Nothing runs yet; call Init to run the "init" entry point (if any).
 func New(docBytes []byte, script string, cfg Config) (*Page, error) {
 	if cfg.StateText == "" {
-		return nil, errors.New("scene3: Config.StateText is required")
+		cfg.StateText = DefaultStateText
 	}
 	doc, err := scenedoc.Decode(docBytes)
 	if err != nil {

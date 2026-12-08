@@ -1,9 +1,8 @@
-// Command scene3-demo runs a live window on the experimental Risor v3 scene
-// kernel (gui/scene3) for manual feel-checking of the prototype: a counter
-// (host-owned state + data actions), a select whose options are host state
-// (the getters-become-data migration), and the imperative Node/Page handles
-// (host-held opaque state across runs). Every event is one bounded
-// CallRecord; the page never holds a script closure.
+// Command scene3-demo runs a live window on the Risor v3 scene kernel
+// (gui/scene3) for manual feel-checking: a counter (host-owned state + data
+// actions), a select whose options are host state, and the imperative
+// Node/Page handles (host-held opaque state across runs). Every event is one
+// bounded CallRecord; the page never holds a script closure.
 //
 // The v2 kernel and classic mode are not involved — this window exercises
 // gui/scene3 only. Run it from anywhere:
@@ -61,7 +60,7 @@ const demoDoc = `{
 // statements it must be parenthesized and carries no trailing semicolon.
 const demoScript = `
 export const init = (doc: Doc, state: State): Outcome => {
-  state: {count: state.count, rows: state.rows, picked: state.picked},
+  state: state,
   actions: [
     {do: "set", node: "pick", prop: "options", value: state.rows},
     {do: "set", node: "count", prop: "text", value: "count: " + string(state.count)}
@@ -70,17 +69,17 @@ export const init = (doc: Doc, state: State): Outcome => {
 
 /** Inc: the count lives in host state; the label is a data action. */
 export const onTap = (doc: Doc, state: State, ev: Event): Outcome => {
-  state: {count: state.count + 1, rows: state.rows, picked: state.picked},
+  state: {...state, count: state.count + 1},
   actions: [{do: "set", node: "count", prop: "text", value: "count: " + string(state.count + 1)}]
 };
 
 export const onDec = (doc: Doc, state: State, ev: Event): Outcome => {
-  state: {count: state.count - 1, rows: state.rows, picked: state.picked},
+  state: {...state, count: state.count - 1},
   actions: [{do: "set", node: "count", prop: "text", value: "count: " + string(state.count - 1)}]
 };
 
 export const onReset = (doc: Doc, state: State, ev: Event): Outcome => {
-  state: {count: 0, rows: state.rows, picked: ""},
+  state: {...state, count: 0, picked: ""},
   actions: [
     {do: "set", node: "count", prop: "text", value: "count: 0"},
     {do: "set", node: "echo", prop: "text", value: "nothing picked yet"}
@@ -90,7 +89,7 @@ export const onReset = (doc: Doc, state: State, ev: Event): Outcome => {
 /** The select changed: options arrived as data, the value leaves as data. */
 export const onPick = (doc: Doc, state: State, ev: Event): Outcome =>
   ev.kind == "changed"
-    ? {state: {count: state.count, rows: state.rows, picked: string(ev.value)},
+    ? {state: {...state, picked: string(ev.value)},
        actions: [{do: "set", node: "echo", prop: "text", value: "picked: " + string(ev.value)}]}
     : {state: state, actions: []};
 

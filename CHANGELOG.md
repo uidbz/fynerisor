@@ -14,6 +14,19 @@
 
 ### Added
 
+- **`scene3.Config.StateText` is optional.** An empty state type now means
+  `map<any>` instead of failing page open. Typed states remain the recommended
+  default (they catch field typos at compile time); the fallback removes the
+  type boilerplate from the first page and small demos.
+- **`examples/46-scene3-page`** — the minimal Risor v3 scene host: document,
+  page program, embedded files, and a compile/init/dispatch test. Linked from
+  the README quick start.
+- **Documentation front door and guide rewrite.** `README.md` now leads with
+  the three ways to build (scene3 pages, classic widgets, headless), the v3
+  quick start, and library embedding. `docs/README.md`, `docs/SCENE3.md`,
+  `docs/SCENES.md`, `docs/HANDLERS.md`, and `gui/scene3/README.md` were
+  restructured for human readers; the old widget catalogue moved to the
+  API/examples where it belongs.
 - **scene3: the Risor v3 page kernel** (`gui/scene3`, PR #75). The same
   `fynerisor.scene/1` document and `scene/render` renderer, with the sidecar on
   Risor v3 under a checked page contract: the host owns a state record, every

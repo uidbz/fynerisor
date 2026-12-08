@@ -2,7 +2,11 @@
 
 Production-ready examples demonstrating fynerisor widget and container usage.
 
-> **Note:** Compatible with Risor v2 syntax. Key changes from v1:
+> **Scope:** most recipes on this page are **classic Risor v2** scripts. For
+> the recommended Risor v3 scene-page model, start with
+> [SCENE3.md](SCENE3.md) and [examples/46-scene3-page](../examples/46-scene3-page).
+>
+> **Risor v2 syntax note.** Key changes from v1:
 > - Use `let` for variable declarations
 > - Parentheses required in conditionals: `if (x > 0) { ... }`
 > - Arrow functions: `x => x * 2` or `(a, b) => a + b`
@@ -770,8 +774,9 @@ The `examples/` directory contains complete working applications. See
 - **35-charts** - Bar, line, scatter, histogram, and box plot charts
 - **42-interactive-charts** - Interactive canvas-based charts: hover tooltips, tap/right-click callbacks, zoom/pan, live data toggles, SVG export
 - **43-embedded-canvas-object** - Embed a Risor script as a `CanvasObject` inside a host Fyne application
-- **44-scene-page** - Declarative scene page (x/y hotspots, containers, actions) with a sidecar script
+- **44-scene-page** - Declarative scene page (x/y hotspots, containers, actions) with a classic sidecar script
 - **45-scene-designer** - Embed the WYSIWYG scene designer in a host application
+- **46-scene3-page** - Minimal Risor v3 scene page: document + page program + Go host
 - **scene3 kernel** (under `cmd/`, not `examples/`) - `go run ./cmd/scene3-demo`
   is the reference host for a Risor v3 page: it opens a `fynerisor.scene/1`
   document with a `page3.risor` sidecar and drives taps, state and

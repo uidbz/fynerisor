@@ -166,10 +166,10 @@ changed about this plan:
    pages are supported forever.
 3. New JSON features are refused by default in favour of a sidecar script
    (DIRECTION complexity budget).
-5. A page is on **one** kernel: classic (`gui/scene`, Risor v2) or scene3
+4. A page is on **one** kernel: classic (`gui/scene`, Risor v2) or scene3
    (`gui/scene3`, Risor v3). Never mix them in one page; new page behaviour and
    new scene verbs land on scene3, while the classic kernel receives fixes, not
    features.
-6. Every M-item lands with docs updated per the CLAUDE.md documentation map
+5. Every M-item lands with docs updated per the CLAUDE.md documentation map
    (API facts → generated API.md; format facts → SCENES.md; only these docs
    add plan/doctrine facts).
