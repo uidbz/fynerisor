@@ -489,7 +489,7 @@ with parentheses (`t.SetText(x)`).
 - `Show()`
 - `Hide()`
 - `Refresh()`
-- `Resize(arg1, arg2)`
+- `Resize(width, height)`
 - `SetDismissText(arg1)`
 - `SetConfirmText(arg1)`
 - `SetConfirmImportance(arg1)`
@@ -499,7 +499,7 @@ with parentheses (`t.SetText(x)`).
 - `Show()`
 - `Hide()`
 - `Refresh()`
-- `Resize(arg1, arg2)`
+- `Resize(width, height)`
 - `SetDismissText(arg1)`
 - `SetButtons(arg1)`
 
@@ -519,7 +519,7 @@ with parentheses (`t.SetText(x)`).
 - `Show()`
 - `Hide()`
 - `Refresh()`
-- `Resize(arg1, arg2)`
+- `Resize(width, height)`
 - `SetDismissText(arg1)`
 - `Submit()`
 
@@ -904,8 +904,8 @@ with parentheses (`t.SetText(x)`).
 - `Hide()` — Hide the object.
 - `Refresh()` — Redraw the object.
 - `ShowAtPosition(arg1, arg2)`
-- `Move(arg1, arg2)`
-- `Resize(arg1, arg2)`
+- `Move(x, y)`
+- `Resize(width, height)`
 
 ## widget.PopUpMenu
 
@@ -913,8 +913,8 @@ with parentheses (`t.SetText(x)`).
 - `Hide()` — Hide the object.
 - `Refresh()` — Redraw the object.
 - `ShowAtPosition(arg1, arg2)`
-- `Move(arg1, arg2)`
-- `Resize(arg1, arg2)`
+- `Move(x, y)`
+- `Resize(width, height)`
 
 ## widget.ProgressBar
 
