@@ -772,6 +772,12 @@ The `examples/` directory contains complete working applications. See
 - **43-embedded-canvas-object** - Embed a Risor script as a `CanvasObject` inside a host Fyne application
 - **44-scene-page** - Declarative scene page (x/y hotspots, containers, actions) with a sidecar script
 - **45-scene-designer** - Embed the WYSIWYG scene designer in a host application
+- **scene3 kernel** (under `cmd/`, not `examples/`) - `go run ./cmd/scene3-demo`
+  is the reference host for a Risor v3 page: it opens a `fynerisor.scene/1`
+  document with a `page3.risor` sidecar and drives taps, state and
+  `{state, actions}` runs; `go run ./cmd/scene3-docs` dumps the surface the v3
+  checker exposes. Page shape and v3 syntax rules: [SCENE3.md](SCENE3.md),
+  [MIGRATION-V2-V3.md](MIGRATION-V2-V3.md)
 - **37-tie-gui** - Tie triple store browser GUI (`@tie`, requires tie-triplestore)
 - **41-table-header-levels** - Multi-row (hierarchical) table header via `table.HeaderLevels` (`@tie`, requires tie-triplestore)
 
