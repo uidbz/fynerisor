@@ -72,6 +72,13 @@ func NewHostBase(win fyne.Window) *HostBase {
 	}
 }
 
+// OpaqueType marks *HostBase itself as the opaque "Host" receiver, for
+// hosts that expose the base without a domain wrapper object. Like every
+// OpaqueType marker it is a constant: the kernel must not need a read
+// on the receiver. Hosts with their own receiver (the bridge pattern)
+// declare their own; keep the HostDecl typeName in sync with it.
+func (*HostBase) OpaqueType() string { return "Host" }
+
 func showConfirmDialog(win fyne.Window, title, body string, cb func(ok bool)) {
 	guithread.Do(func() {
 		dialog.ShowConfirm(title, body, func(ok bool) { cb(ok) }, win)
