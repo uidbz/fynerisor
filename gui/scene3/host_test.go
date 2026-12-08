@@ -2,6 +2,8 @@ package scene3_test
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -225,5 +227,93 @@ func TestHostDeclMergedOnPage(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != "pong::2" {
 		t.Fatalf("status = %v, want [pong::2]", got)
+	}
+}
+
+func TestHostFetch(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/boom" {
+			w.WriteHeader(422)
+			_, _ = w.Write([]byte(`{"detail":"bad parameters"}`))
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"echo": %q, "auth": %q}`, body, r.Header.Get("Authorization"))
+	}))
+	defer srv.Close()
+
+	h := newSinkHost()
+	h.base.HTTP = srv.Client()
+
+	headers := map[string]any{"Authorization": "Bearer tok", "Content-Type": "application/json"}
+	call(t, "fetch", h.base, "submit", "post", srv.URL+"/create", headers, `{"parameters":{}}`)
+	ev := h.waitEvent(t, "job")
+	if ev["id"] != "submit" || ev["ok"] != true || ev["code"] != int64(200) {
+		t.Fatalf("fetch onJob = %v", ev)
+	}
+	result := ev["result"].(string)
+	if !strings.Contains(result, "Bearer tok") || !strings.Contains(result, "parameters") {
+		t.Fatalf("echo = %q", result)
+	}
+
+	call(t, "fetch", h.base, "check", "GET", srv.URL+"/boom", map[string]any{}, "")
+	ev = h.waitEvent(t, "job")
+	if ev["ok"] != false || ev["code"] != int64(422) ||
+		!strings.Contains(ev["result"].(string), "bad parameters") {
+		t.Fatalf("error fetch onJob = %v", ev)
+	}
+}
+
+func TestHostJSONPathAndRows(t *testing.T) {
+	base := scene3.NewHostBase(nil)
+	text := `{"name":"flow-run","state":{"message":"Scheduled"},"tags":["a","b"],
+		"task_runs":[{"name":"t1","state_name":"Completed","total_run_time":12.5},
+		{"name":"t2","state_name":"Failed","total_run_time":null}]}`
+
+	if v := call(t, "jsonPath", base, text, "name"); v != "flow-run" {
+		t.Fatalf("jsonPath name = %v", v)
+	}
+	if v := call(t, "jsonPath", base, text, "state.message"); v != "Scheduled" {
+		t.Fatalf("jsonPath state.message = %v", v)
+	}
+	if v := call(t, "jsonPath", base, text, "task_runs.0.name"); v != "t1" {
+		t.Fatalf("jsonPath index = %v", v)
+	}
+	if v := call(t, "jsonPath", base, text, "absent.deep"); v != "" {
+		t.Fatalf("jsonPath missing = %v", v)
+	}
+	if v := call(t, "jsonPath", base, text, "tags"); v != `["a","b"]` {
+		t.Fatalf("jsonPath array = %v", v)
+	}
+
+	rows := call(t, "jsonRows", base, text, "task_runs",
+		"name,state_name,total_run_time").([]any)
+	if len(rows) != 2 {
+		t.Fatalf("jsonRows len = %d", len(rows))
+	}
+	r0 := rows[0].([]any)
+	if r0[0] != "t1" || r0[1] != "Completed" || r0[2] != "12.5" {
+		t.Fatalf("jsonRows row0 = %v", r0)
+	}
+	r1 := rows[1].([]any)
+	if r1[2] != "" {
+		t.Fatalf("null field = %q, want empty", r1[2])
+	}
+
+	if _, err := scene3.HostMethods()["jsonRows"].Impl(nil,
+		[]any{base, text, "name", "x"}); err == nil {
+		t.Fatal("jsonRows on a non-array must fail")
+	}
+}
+
+func TestHostCopyText(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	call(t, "copyText", scene3.NewHostBase(nil), "flow-run-id")
+	// guithread.Do runs inline under the test driver; the clipboard took it.
+	if got := app.Clipboard().Content(); got != "flow-run-id" {
+		t.Fatalf("clipboard = %q", got)
 	}
 }

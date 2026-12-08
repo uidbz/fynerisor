@@ -194,6 +194,85 @@ func (h *HostBase) JsonGet(text, key string) (string, error) {
 	return toText(v), nil
 }
 
+// JSONPath walks a dot path into decoded json ("" selects the root; a
+// numeric part indexes an array) and formats the value found: strings
+// pass through, numbers and bools are formatted, objects and arrays
+// come back as compact json, a missing path yields "".
+func (h *HostBase) JSONPath(text, path string) (string, error) {
+	v, err := jsonWalk(text, path)
+	if err != nil {
+		return "", err
+	}
+	if v == nil {
+		return "", nil
+	}
+	return toText(v), nil
+}
+
+// JSONRows selects a json ARRAY at the dot path and returns one row per
+// element: the comma-separated fields of each object, formatted like
+// JSONPath formats values. Elements that are not objects fail the
+// call — the caller asked for the wrong shape.
+func (h *HostBase) JSONRows(text, path, fields string) ([][]string, error) {
+	v, err := jsonWalk(text, path)
+	if err != nil {
+		return nil, err
+	}
+	list, ok := v.([]any)
+	if !ok {
+		return nil, fmt.Errorf("jsonRows: %q is not an array", path)
+	}
+	keys := strings.Split(fields, ",")
+	rows := make([][]string, 0, len(list))
+	for _, e := range list {
+		obj, ok := e.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("jsonRows: element is not an object")
+		}
+		row := make([]string, len(keys))
+		for i, k := range keys {
+			row[i] = toText(obj[strings.TrimSpace(k)])
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+// jsonWalk decodes json text and follows the dot path (nil when the
+// path misses).
+func jsonWalk(text, path string) (any, error) {
+	var v any
+	if err := json.Unmarshal([]byte(text), &v); err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return v, nil
+	}
+	for _, part := range strings.Split(path, ".") {
+		switch node := v.(type) {
+		case map[string]any:
+			v = node[part]
+		case []any:
+			i, err := strconv.Atoi(part)
+			if err != nil || i < 0 || i >= len(node) {
+				return nil, nil
+			}
+			v = node[i]
+		default:
+			return nil, nil
+		}
+	}
+	return v, nil
+}
+
+// CopyText places text on the system clipboard (the v2
+// goto.CopyToClipboard parity), marshalled onto the GUI thread.
+func (h *HostBase) CopyText(text string) {
+	guithread.Do(func() {
+		fyne.CurrentApp().Clipboard().SetContent(text)
+	})
+}
+
 // toText renders a decoded json value as script text.
 func toText(v any) string {
 	switch t := v.(type) {
@@ -294,6 +373,53 @@ func (h *HostBase) FetchSave(id, url, path string) {
 			return
 		}
 		h.send("onJob", JobEvent(id, true, 0, fmt.Sprintf("saved %s (%d bytes)", path, len(data)), ""))
+	}()
+}
+
+// Fetch performs an HTTP request on a host goroutine and answers with
+// onJob: ok is the 2xx verdict, code the response status (0 when the
+// request itself failed), out the transport error text, and result the
+// response body — present for error statuses too, because API errors
+// carry their reason in the body. Bodies are capped at 32MB. This is
+// the v3 counterpart of the v2 @http global: headers and body are
+// strings, JSON shaping happens with the json helpers.
+func (h *HostBase) Fetch(id, method, url string, headers map[string]string, body string) {
+	go func() {
+		client := h.HTTP
+		if client == nil {
+			client = http.DefaultClient
+		}
+		ctx, cancel := context.WithTimeout(h.jobCtx(), 2*time.Minute)
+		defer cancel()
+		var rdr io.Reader
+		if body != "" {
+			rdr = strings.NewReader(body)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, url, rdr)
+		if err != nil {
+			h.send("onJob", JobEvent(id, false, 0, err.Error(), ""))
+			return
+		}
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			h.send("onJob", JobEvent(id, false, 0, method+" "+url+": "+err.Error(), ""))
+			return
+		}
+		defer resp.Body.Close()
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+		if err != nil {
+			h.send("onJob", JobEvent(id, false, resp.StatusCode, "read "+url+": "+err.Error(), ""))
+			return
+		}
+		ok := resp.StatusCode >= 200 && resp.StatusCode < 300
+		out := ""
+		if !ok {
+			out = fmt.Sprintf("%s %s: HTTP %d", method, url, resp.StatusCode)
+		}
+		h.send("onJob", JobEvent(id, ok, resp.StatusCode, out, string(data)))
 	}()
 }
 
@@ -441,6 +567,41 @@ func HostMethods() map[string]risor3.Function {
 		"jsonGet": hostMethod("(text: string, key: string) => string !", func(_ *risor3.Call, a []any) (any, error) {
 			return baseOf(a[0]).JsonGet(strArg(a, 1), strArg(a, 2))
 		}),
+		"jsonPath": hostMethod("(text: string, path: string) => string !", func(_ *risor3.Call, a []any) (any, error) {
+			return baseOf(a[0]).JSONPath(strArg(a, 1), strArg(a, 2))
+		}),
+		"jsonRows": hostMethod("(text: string, path: string, fields: string) => string[][] !",
+			func(_ *risor3.Call, a []any) (any, error) {
+				rows, err := baseOf(a[0]).JSONRows(strArg(a, 1), strArg(a, 2), strArg(a, 3))
+				if err != nil {
+					return nil, err
+				}
+				out := make([]any, len(rows))
+				for i, row := range rows {
+					cells := make([]any, len(row))
+					for j, c := range row {
+						cells[j] = c
+					}
+					out[i] = cells
+				}
+				return out, nil
+			}),
+		"copyText": hostMethod("(text: string) => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).CopyText(strArg(a, 1))
+			return nil, nil
+		}),
+		"fetch": hostMethod("(id: string, method: string, url: string, headers: map<any>, body: string) => null",
+			func(_ *risor3.Call, a []any) (any, error) {
+				hdrs := map[string]string{}
+				if m, ok := a[4].(map[string]any); ok {
+					for k, v := range m {
+						hdrs[k] = toText(v)
+					}
+				}
+				baseOf(a[0]).Fetch(strArg(a, 1), strings.ToUpper(strArg(a, 2)),
+					strArg(a, 3), hdrs, strArg(a, 5))
+				return nil, nil
+			}),
 		// execWait is for quick commands only (the run deadline is the
 		// bound); anything longer goes through startExec.
 		"execWait": hostMethod("(argv: string[]) => {code: int, out: string} !", func(_ *risor3.Call, a []any) (any, error) {
