@@ -39,6 +39,7 @@ type FlexTable struct {
 	OnClickSecondary func(cell *TableCell)
 	selectedRow      int
 	minWidth         float32
+	widths           map[int]float32 // column widths set through SetColumnWidth
 	scroll           *container.Scroll
 	w                fyne.Window
 	SelectionColor   color.Color
@@ -311,7 +312,16 @@ func headerGridsEqual(a, b [][]string) bool {
 }
 
 func (t *FlexTable) SetColumnWidth(id int, width float32) {
+	if t.widths == nil {
+		t.widths = map[int]float32{}
+	}
+	t.widths[id] = width
 	t.table.SetColumnWidth(id, width)
+}
+
+// ColumnWidth reports the width last set for a column (0 = automatic).
+func (t *FlexTable) ColumnWidth(id int) float32 {
+	return t.widths[id]
 }
 
 func (t *FlexTable) Refresh() {
@@ -602,11 +612,21 @@ func (w *WidgetCell) SetWidget(content fyne.CanvasObject, id widget.TableCellID)
 }
 
 func (w *WidgetCell) CreateRenderer() fyne.WidgetRenderer {
-	clip := container.NewClip(w.content)
+	// A cell whose content widget has not been placed yet (the table's
+	// size probe renders cells before any UpdateCell runs) must not hand
+	// a nil content to the clip: fyne's clip renderer dereferences it.
+	// An empty container stands in until the real widget arrives.
+	placeholder := container.New(nil)
+	content := w.content
+	if content == nil {
+		content = placeholder
+	}
+	clip := container.NewClip(content)
 	stack := container.NewStack(w.background, clip)
 	return &widgetCellRenderer{
 		cell:  w,
 		clip:  clip,
+		empty: placeholder,
 		stack: stack,
 	}
 }
@@ -614,6 +634,7 @@ func (w *WidgetCell) CreateRenderer() fyne.WidgetRenderer {
 type widgetCellRenderer struct {
 	cell  *WidgetCell
 	clip  *container.Clip
+	empty *fyne.Container
 	stack *fyne.Container
 }
 
@@ -635,9 +656,14 @@ func (r *widgetCellRenderer) Objects() []fyne.CanvasObject {
 }
 
 func (r *widgetCellRenderer) Refresh() {
-	// Update the clip container's content when cell content changes
-	if r.clip.Content != r.cell.content {
-		r.clip.Content = r.cell.content
+	// Update the clip container's content when cell content changes;
+	// an empty placeholder stands in for a cell not yet updated.
+	content := r.cell.content
+	if content == nil {
+		content = r.empty
+	}
+	if r.clip.Content != content {
+		r.clip.Content = content
 	}
 	r.cell.background.Refresh()
 	r.stack.Refresh()

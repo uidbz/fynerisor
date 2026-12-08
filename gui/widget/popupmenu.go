@@ -146,10 +146,8 @@ func init() {
 		return object.Nil, nil
 	})
 	popUpMenuAttrs.
-		Define("Move").Args("arg1",
-
-		"arg2",
-	).Returns("nil").Impl(func(obj *PopUpMenu, ctx context.Context, args ...object.Object) (object.Object, error) {
+		Define("Move").Args("x", "y").
+		Returns("nil").Impl(func(obj *PopUpMenu, ctx context.Context, args ...object.Object) (object.Object, error) {
 		x, err := object.AsFloat(args[0])
 		if err != nil {
 			return nil, err
@@ -166,9 +164,8 @@ func init() {
 			Nil, nil
 	})
 	popUpMenuAttrs.
-		Define("Resize").Args("arg1",
-
-		"arg2").Returns("nil").Impl(func(obj *PopUpMenu, ctx context.Context, args ...object.Object) (object.Object, error) {
+		Define("Resize").Args("width", "height").
+		Returns("nil").Impl(func(obj *PopUpMenu, ctx context.Context, args ...object.Object) (object.Object, error) {
 		w, err := object.AsFloat(args[0])
 		if err != nil {
 			return nil,

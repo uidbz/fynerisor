@@ -115,9 +115,7 @@ func init() {
 	})
 	confirmDialogAttrs.
 		Define("Resize").
-		Args("arg1",
-
-			"arg2").Returns("nil").Impl(func(obj *ConfirmDialog, ctx context.Context, args ...object.Object) (object.Object, error) {
+		Args("width", "height").Returns("nil").Impl(func(obj *ConfirmDialog, ctx context.Context, args ...object.Object) (object.Object, error) {
 		width, err := object.AsFloat(args[0])
 		if err != nil {
 			return nil, object.Errorf("argument error: width must be a number, got %s",
