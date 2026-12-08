@@ -1,0 +1,71 @@
+package scene3
+
+import (
+	"path/filepath"
+	"strings"
+
+	"fyne.io/fyne/v2"
+
+	"github.com/uidbz/fyne-addons/kdefilepicker"
+	"github.com/uidbz/fynerisor/gui/guithread"
+)
+
+// FolderChooser and FileChooser are ready-made implementations of the
+// chooser contract an embedding host's bridge uses for its pickFolder and
+// pickFile host calls. They present the same KDE-style overlay picker that
+// backs the classic-mode dialog objects, so v3 pages browse exactly like
+// v2 pages. The stock Fyne file dialog is deliberately not used: it reads
+// the app preferences store (which embedding hosts commonly leave
+// unconfigured) and must be constructed on the GUI thread, while page
+// host calls run on the page's dispatcher goroutine.
+//
+// Construction reads the filesystem (initial listing, user places) but
+// never touches the canvas, so calling these from any goroutine is safe;
+// every canvas operation is marshalled onto the GUI thread through
+// guithread.Do. cb fires with the selected path; a cancel is silent, so
+// the bridge can treat "no onPicked event" as the cancel answer.
+
+// FolderChooser opens a directory picker overlay on win. start may be an
+// existing directory or "" for the picker default.
+func FolderChooser(win fyne.Window, title, start string, cb func(path string)) {
+	d := newChooser(kdefilepicker.ModeDirectory, start, title, cb)
+	guithread.Do(func() { d.ShowOverlay(win) })
+}
+
+// FileChooser opens an open-file picker overlay on win. start may be a
+// full file path (its directory is opened and the name pre-filled) or "".
+func FileChooser(win fyne.Window, title, start string, cb func(path string)) {
+	dir, name := "", ""
+	if start != "" {
+		dir, name = filepath.Split(filepath.FromSlash(start))
+		dir = strings.TrimRight(dir, `/\`)
+	}
+	d := newChooser(kdefilepicker.ModeOpen, dir, title, cb)
+	guithread.Do(func() {
+		if name != "" {
+			d.SetFileName(name) // canvas work: keep it on the GUI thread
+		}
+		d.ShowOverlay(win)
+	})
+}
+
+func newChooser(mode kdefilepicker.Mode, start, title string, cb func(path string)) *kdefilepicker.Dialog {
+	var d *kdefilepicker.Dialog
+	switch mode {
+	case kdefilepicker.ModeDirectory:
+		d = kdefilepicker.NewDirectoryDialog(start)
+	default:
+		d = kdefilepicker.NewOpenDialog(start)
+	}
+	if title != "" {
+		// Only a field until the overlay exists; safe off-thread.
+		d.SetTitle(title)
+	}
+	d.SetOnAccept(func(path string) {
+		if cb != nil {
+			cb(path)
+		}
+	})
+	d.SetOnCancel(func() {}) // cancel stays silent; see the package doc
+	return d
+}
