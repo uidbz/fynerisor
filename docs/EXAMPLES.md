@@ -1010,4 +1010,4 @@ window.AddShortcut("Ctrl+Q", () => { app.Quit() })
 
 ---
 
-For more details, see the [examples/](examples/) directory with complete working applications.
+For more details, see the [examples/](../examples/) directory with complete working applications.

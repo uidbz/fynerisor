@@ -1176,5 +1176,5 @@ db.add("x123", "type", "tutorial")  // Unclear
 - [Tie Repository](https://github.com/uidbz/tie) - Upstream tie database
 - [Example 36: Tie Headless](../examples/36-tie-headless/) - Complete CLI example
 - [Example 37: Tie GUI](../examples/37-tie-gui/) - Interactive GUI browser
-- [HTTP Module](HTTP_MODULE.md) - Remote tie connections
-- [SQL Module](SQL_MODULE.md) - Alternative structured storage
+- [HTTP Module](README.md#http-module) - Remote tie connections
+- SQL Module (`@sql`, package `modules/sql`) - Alternative structured storage
