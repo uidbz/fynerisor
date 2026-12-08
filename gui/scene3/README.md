@@ -93,6 +93,25 @@ The imperative escape hatch is a pair of opaque handles:
 `Page.Call`, so dynamic listeners never store a script closure. `off` removes
 all listeners for that node/event.
 
+## Script library
+
+Pages get the `json` opt-in group of the Risor v3 library on by default:
+
+- `json.stringify(x: any) => string` — the JSON text of a value, quoting
+  handled. This is how a page builds a request body for `HostBase.fetch`;
+  hand-rolling JSON by concatenation is a quoting footgun, not a language
+  limit. A value that holds an opaque type (a `Node`, `Page` or a host
+  record) fails at compile time, not at run time.
+- `json.parse(s: string) => any !` — the value a JSON text describes; it
+  throws on malformed text. Its fields are `any`, so reading them means
+  narrowing; `HostBase.jsonPath`/`jsonRows` stay the shorter road for
+  service answers.
+
+The name `json` is then a namespace: a script that binds `const json = ...`
+fails to compile ("json is a namespace and cannot be bound"). The other
+opt-in groups (`time`, `math`, `base64`) are off; an embedding host turns
+them on through `Config.Decls` with `risor3.Groups(...)`.
+
 ## Property bindings
 
 A prop containing `${...}` is re-evaluated against the page state after every
@@ -100,7 +119,10 @@ run. `${count}` reads `state.count`; `${state.count}` also works. An exact
 expression keeps its raw value for number/int/bool props; mixed templates are
 stringified. Programs are compiled per expression and cached until the state
 key set changes. A page with no `init` entry still resolves bindings on
-`Init`.
+`Init`. Note for embedding hosts: their document validator may reject a
+`${...}` template where the component spec declares a bool or int prop, so
+in practice bindings are for string props and typed props keep plain values
+driven by `set` actions.
 
 ## Host declarations
 

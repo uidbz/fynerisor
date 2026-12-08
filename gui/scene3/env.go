@@ -43,10 +43,11 @@ type Config struct {
 	// host serves app globals (settings files, connection bridges, exec)
 	// to v3 pages this way.
 	// Keep names clear of the page contract (Doc/State/Event/Action/
-	// Outcome/Node/Page, node(), page(), and the core string helpers
+	// Outcome/Node/Page, node(), page(), the core string helpers
 	// trim/trimPrefix/trimSuffix/replaceAll/upper/lower/contains/
-	// hasPrefix/hasSuffix/split/join): collisions surface as env
-	// builder errors at page open, not at run time.
+	// hasPrefix/hasSuffix/split/join, and the json namespace the kernel
+	// turns on for every page): collisions surface as env builder errors
+	// at page open, not at run time.
 	Decls []risor3.Decl
 
 	// Version pins the spec version the script compiles against, per the
@@ -80,6 +81,13 @@ func DefaultLimitsWithDeadline(ms int) risor3.Limits {
 // builds the env, and the impls only read it at run time.
 func buildEnv(cfg Config, p *Page) (*risor3.Env, error) {
 	decls := []risor3.Decl{
+		// The json group is on for every page: pages talk JSON to services,
+		// so json.stringify (build a request body from a record) and
+		// json.parse (read a text) belong to the page vocabulary. Without it
+		// scripts hand-roll JSON by string concatenation, which is a
+		// quoting footgun rather than a language limit. The other opt-in
+		// groups (time, math, base64) are a host's to add through Decls.
+		risor3.Groups("json"),
 		risor3.NamedType("Anchor", AnchorTypeText),
 		risor3.NamedType("Place", PlaceTypeText),
 		risor3.NamedType("Style", StyleTypeText),
