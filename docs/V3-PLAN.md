@@ -1,8 +1,32 @@
 # V3 plan: host bridge, full widget coverage, and removing Risor v2
 
-Status: **proposed** (2026-12-09). This document is the working plan for
-finishing the move from the classic (Risor v2) widgets/scene kernel to a
-**v3-only** fynerisor.
+Status: **in progress** (started 2026-12-09). This document is the working
+plan for finishing the move from the classic (Risor v2) widgets/scene kernel to
+a **v3-only** fynerisor.
+
+Progress:
+
+- P0 — widget inventory and bridge spike: **in progress**.
+  - `gui/scene3/coverage` records a v3 route for every classic script-visible
+    type (component / bridge / host / state / exempt), and its test fails when
+    a new classic type is unclassified.
+  - still open: the three-widget bridge spike (Button, Entry, List) and the
+    package/API decision record.
+- P1 — host bridge and standardized host integration: **largely complete**.
+  - `gui/scene3/hostkit` added: metadata, state defaults, standard
+    open/fallback/init/dispose, `DocDecls`, `hosttest`.
+  - `scene/handlers` has v3 detection, naming and stub generation;
+    `fynerisor handlers` uses it.
+  - `browser` core no longer imports `gui.Window`; `browser.NativeWindow`
+    supports scene-only hosts.
+  - tie-browser uses hostkit and the native shell; its local `script3.go` and
+    `scenehelpers.go` lifecycle helpers are gone, and the dependency is pinned
+    to the hostkit commit.
+  - still open: tie-browser conformance hook, private-host handoff and
+    migration note, and the P1 exit review.
+- P2–P4 — not started.
+- P5 — deliberately deferred; kept as the clear end goal while existing v2
+  apps are migrated.
 
 Related documents:
 

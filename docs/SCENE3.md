@@ -390,13 +390,20 @@ page open.
 | `Status` | Status/error line sink; must be goroutine-safe |
 | `Decls` | Host functions and opaque types (see above) |
 
-### Choosing `Open` or `New`
+### Choosing `Open`, `New`, or `hostkit`
 
-- **`scene3.Open`** — the normal host entry. Compiles, wires, mounts, then runs
-  `init` on its own goroutine. Use the returned `initDone` when a test or a
-  startup screen needs to wait for the first paint.
+- **`hostkit.Open`** — the normal host entry. It owns the standard metadata,
+  state, compile/fallback, mount, init and dispose lifecycle. Hosts should use
+  this unless they have a reason not to.
+- **`scene3.Open`** — the kernel-level entry. It compiles, wires, mounts and
+  runs `init`, but the host still owns metadata, fallback and host policy.
+  Useful for tests and hosts that deliberately replace hostkit.
 - **`scene3.New` + `Init`** — lower-level. Useful in tests, tools, and hosts
   that already control the mount and init goroutine.
+
+The hostkit guide and package surface are in
+[gui/scene3/hostkit/README.md](../gui/scene3/hostkit/README.md). It also ships
+`hosttest`, the conformance suite a host runs in its own CI.
 
 ### Document marker convention
 

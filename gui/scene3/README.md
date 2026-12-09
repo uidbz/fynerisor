@@ -108,6 +108,11 @@ namespace. Collisions fail at page open.
 
 ## Opening a page
 
+Hosts should normally use `hostkit.Open` (see
+[hostkit/README.md](hostkit/README.md)): it standardizes metadata, state,
+data-only fallback, init and dispose. The kernel-level entry points below are
+for tests, tools, and hosts that deliberately own those decisions.
+
 ### `Open`
 
 ```go
