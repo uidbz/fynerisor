@@ -60,7 +60,7 @@ func (b *BrowserApp) renderScene(br *browser.Browser, p *browser.Page) error {
 
 	cfg := guiscene.Config{
 		Registry:  reg,
-		Window:    br.Window(),
+		Window:    b.window,
 		Navigator: browserNav{br},
 		Opener:    browserOpener{},
 		Status:    br.SetStatus,
@@ -82,8 +82,8 @@ func (b *BrowserApp) renderScene(br *browser.Browser, p *browser.Page) error {
 		}
 		script = src + "\nwindow.SetContent(page)\n"
 	}
-	br.Window().LoadScript(script)
-	br.Window().ExecuteWith(map[string]any{
+	b.window.LoadScript(script)
+	b.window.ExecuteWith(map[string]any{
 		"page":  page,
 		"scene": guiscene.NewScene(cfg, p.URL),
 	})
@@ -143,7 +143,7 @@ func (p *BrowserEditorProvider) Open(page *browser.Page, br *browser.Browser) fy
 		Store:     store,
 		Ref:       page.URL,
 		Version:   page.Version,
-		Window:    br.Window().FyneWindow,
+		Window:    p.app.window.FyneWindow,
 		Navigator: browserNav{br},
 		Opener:    browserOpener{},
 		Status:    br.SetStatus,

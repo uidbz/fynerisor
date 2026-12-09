@@ -63,28 +63,43 @@ func runHandlers(argv []string) int {
 		return 1
 	}
 
-	res, err := handlers.Apply(doc, string(src))
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "fynerisor: %v\n", err)
-		return 1
+	source := string(src)
+	var report handlers.Report
+	var updated string
+	if handlers.V3IsSidecar(source) {
+		names, named := handlers.V3FillHandlers(doc)
+		missing := handlers.V3MissingHandlers(source, names)
+		updated, _ = handlers.V3EnsureStubs(source, names)
+		report.Created = missing
+		if named {
+			report.Bound = names
+		}
+	} else {
+		res, err := handlers.Apply(doc, source)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "fynerisor: %v\n", err)
+			return 1
+		}
+		report = res.Report
+		updated = res.Source
 	}
-	for _, w := range res.Report.Warnings {
+	for _, w := range report.Warnings {
 		fmt.Fprintf(os.Stderr, "warning: %s\n", w)
 	}
 	if *asJSON {
-		printReportJSON(res.Report)
+		printReportJSON(report)
 		if !*write {
 			return 0
 		}
 	} else {
-		printReport(res.Report)
+		printReport(report)
 		if !*write {
-			fmt.Print(res.Source)
+			fmt.Print(updated)
 			return 0
 		}
 	}
-	if res.Source != string(src) {
-		if err := handlers.WriteFile(scriptPath, []byte(res.Source)); err != nil {
+	if updated != source {
+		if err := handlers.WriteFile(scriptPath, []byte(updated)); err != nil {
 			fmt.Fprintf(os.Stderr, "fynerisor: write %s: %v\n", scriptPath, err)
 			return 1
 		}

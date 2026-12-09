@@ -788,6 +788,12 @@ func (w *Window) Canvas() fyne.Canvas {
 	}
 	return w.FyneWindow.Canvas()
 }
+
+// NativeWindow returns the underlying Fyne window. It is the small interface
+// browser shells need, so browser chrome does not have to depend on the v2
+// window wrapper.
+func (w *Window) NativeWindow() fyne.Window { return w.FyneWindow }
+
 func init() {
 	windowAttrs.
 		Define("DroppedPaths").Getter(func(

@@ -88,3 +88,45 @@ func TestRunHandlersParseErrorWritesDocument(t *testing.T) {
 		t.Fatalf("temporary files left: %v", entries)
 	}
 }
+
+func TestRunHandlersV3Sidecar(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := filepath.Join(dir, "page.scene.json")
+	scriptPath := filepath.Join(dir, "page3.risor")
+
+	sceneSrc := `{
+  "format": "fynerisor.scene/1",
+  "script": "page3.risor",
+  "root": {"id": "root", "type": "vbox", "children": [
+    {"id": "btn", "type": "button", "on": {"tapped": [{"do": "call"}]}}
+  ]}
+}`
+	scriptSrc := "export const init = (doc: Doc, state: State): Outcome => ({state: state, actions: []});\n"
+	if err := os.WriteFile(scenePath, []byte(sceneSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(scriptPath, []byte(scriptSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if code := runHandlers([]string{"-write", scenePath}); code != 0 {
+		t.Fatalf("runHandlers = %d", code)
+	}
+	script, err := os.ReadFile(scriptPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(script), "export const on_btn_tapped = (doc: Doc, state: State, ev: Event): Outcome") {
+		t.Fatalf("v3 stub missing:\n%s", script)
+	}
+	if strings.Contains(string(script), "page.Bind") {
+		t.Fatalf("v3 sidecar gained page.Bind:\n%s", script)
+	}
+	doc, err := os.ReadFile(scenePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), `"handler": "on_btn_tapped"`) {
+		t.Fatalf("document not updated:\n%s", doc)
+	}
+}

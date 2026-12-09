@@ -93,3 +93,33 @@ func TestSceneEditorGuard(t *testing.T) {
 		t.Fatal("scene body not detected")
 	}
 }
+
+// A host that only renders scene pages can use the native shell: no
+// gui.Window, no Risor v2 runtime, just a Fyne window and a content container.
+func TestSceneOnlyNativeShell(t *testing.T) {
+	a := test.NewApp()
+	defer a.Quit()
+	host := a.NewWindow("native host")
+	shell := NewNativeWindow(host)
+
+	rendered := make(chan struct{}, 1)
+	b := New(shell, Config{
+		LoadPage: func(_ context.Context, url, _, _ string) (*Page, error) {
+			return &Page{URL: url, Kind: KindScene,
+				Body: []byte(`{"format":"fynerisor.scene/1","root":{"id":"root","type":"free"}}`)}, nil
+		},
+		RenderScene: func(_ *Browser, _ *Page) error {
+			rendered <- struct{}{}
+			return nil
+		},
+	})
+	b.Navigate("https://example.com/page.scene.json")
+	select {
+	case <-rendered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("scene was not rendered through the native shell")
+	}
+	if b.Window() != shell {
+		t.Fatal("Window() did not return the native shell")
+	}
+}

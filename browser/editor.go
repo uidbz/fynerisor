@@ -7,8 +7,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
-
-	"github.com/uidbz/fynerisor/gui"
 )
 
 // EnableEditor installs the page editor provider used by the toolbar pencil and
@@ -24,7 +22,7 @@ func (b *Browser) CurrentPage() *Page { return b.currentPage }
 
 // Window returns the fynerisor window (editor providers and scene renderers
 // need it for scripts and dialogs).
-func (b *Browser) Window() *gui.Window { return b.window }
+func (b *Browser) Window() Window { return b.window }
 
 // ToggleEdit enters or leaves edit mode. A page is only editable when the
 // provider accepts it. Leaving goes through the editor's own close path when it
@@ -54,7 +52,9 @@ func (b *Browser) ToggleEdit() {
 	// Stop the page script first: the designer must be the only owner of the
 	// document while it is open, and no widget callbacks may race the editor.
 	// The rendered view is replaced by the editor; release its async loads.
-	b.window.Release()
+	if scriptWindow, ok := b.window.(ScriptWindow); ok {
+		scriptWindow.Release()
+	}
 	b.disposePage()
 	obj := b.editor.Open(p, b)
 	if obj == nil {
@@ -102,10 +102,10 @@ func (b *Browser) exitEditor() {
 }
 
 func (b *Browser) installEditShortcut() {
-	if b.window == nil || b.window.FyneWindow == nil {
+	if b.window == nil || b.window.NativeWindow() == nil {
 		return
 	}
-	c := b.window.FyneWindow.Canvas()
+	c := b.window.NativeWindow().Canvas()
 	toggle := func(fyne.Shortcut) { b.ToggleEdit() }
 	// The GLFW driver only builds custom shortcuts for keys with a non-Shift
 	// modifier, so F4 could never be a canvas shortcut. Ctrl/Cmd+E is the

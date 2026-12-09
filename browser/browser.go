@@ -14,7 +14,6 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/uidbz/fynerisor/gui"
 	"github.com/uidbz/fynerisor/gui/guithread"
 )
 
@@ -55,7 +54,7 @@ type Config struct {
 
 // Browser is a generic browser UI for Fyne applications
 type Browser struct {
-	window           *gui.Window
+	window           Window
 	history          *History
 	url              binding.String
 	status           binding.String
@@ -86,7 +85,7 @@ type Browser struct {
 }
 
 // New creates a new Browser instance
-func New(window *gui.Window, config Config) *Browser {
+func New(window Window, config Config) *Browser {
 	b := &Browser{
 		window:    window,
 		config:    config,
@@ -157,7 +156,7 @@ func (b *Browser) buildUI() {
 	mainLayout := container.NewBorder(nil, nil, nil, b.sideMenu,
 		container.NewBorder(b.topBar, statusRow, nil, nil, b.content))
 
-	b.window.FyneWindow.SetContent(mainLayout)
+	b.window.NativeWindow().SetContent(mainLayout)
 }
 
 // buildSideMenu creates the side menu from MenuProvider
@@ -332,7 +331,6 @@ func (b *Browser) ifCurrent(gen uint64, fn func()) {
 func (b *Browser) loadPageObject(url string, page *Page, recordVisit bool) {
 	b.disposePage()
 	b.currentPage = page
-	b.window.Clear()
 	if page.Kind == KindScene {
 		if b.config.RenderScene == nil {
 			b.showErrorPage(url, errors.New("no scene renderer configured"))
@@ -343,10 +341,16 @@ func (b *Browser) loadPageObject(url string, page *Page, recordVisit bool) {
 			b.showErrorPage(url, err)
 		}
 	} else {
+		scriptWindow, ok := b.window.(ScriptWindow)
+		if !ok {
+			b.showErrorPage(url, errors.New("this host does not support classic Risor script pages"))
+			return
+		}
+		scriptWindow.Clear()
 		// Record the page URL as the script base so relative imports resolve
 		// against the page, same-origin only (issue #8).
-		b.window.LoadScriptFrom(string(page.Body), url)
-		b.window.Execute()
+		scriptWindow.LoadScriptFrom(string(page.Body), url)
+		scriptWindow.Execute()
 	}
 
 	// If source view is active, refresh it with new content
@@ -386,7 +390,7 @@ func (b *Browser) showAuthDialog(ctx context.Context, gen uint64, url string) {
 		return
 	}
 
-	b.config.AuthProvider.ShowAuthDialog(ctx, url, b.window.FyneWindow,
+	b.config.AuthProvider.ShowAuthDialog(ctx, url, b.window.NativeWindow(),
 		func(username, password string, ok bool) {
 			if !ok {
 				b.SetStatus("Authentication cancelled")
@@ -461,7 +465,9 @@ func (b *Browser) disposePage() {
 // leaving the previous page (or a blank area) on screen.
 func (b *Browser) showErrorPage(url string, err error) {
 	b.disposePage()
-	b.window.Release()
+	if scriptWindow, ok := b.window.(ScriptWindow); ok {
+		scriptWindow.Release()
+	}
 	msg := widget.NewLabel(err.Error())
 	msg.Wrapping = fyne.TextWrapWord
 	retry := widget.NewButton("Retry", func() { b.navigate(url, false) })
@@ -489,8 +495,8 @@ func (b *Browser) GetContentContainer() *fyne.Container {
 	return b.content
 }
 
-// GetWindow returns the underlying fynerisor window
-func (b *Browser) GetWindow() *gui.Window {
+// GetWindow returns the host window surface.
+func (b *Browser) GetWindow() Window {
 	return b.window
 }
 

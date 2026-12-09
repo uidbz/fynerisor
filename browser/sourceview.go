@@ -103,8 +103,8 @@ func (b *Browser) renderView(source string) {
 				container.NewBorder(b.topBar, b.statusBar, nil, nil, split))
 
 			// Switch to source view
-			b.window.FyneWindow.SetContent(sourceLayout)
-			b.window.FyneWindow.Content().Refresh()
+			b.window.NativeWindow().SetContent(sourceLayout)
+			b.window.NativeWindow().Content().Refresh()
 			b.SetStatus("Source view active - toggle to return to normal view")
 		} else {
 			// Rebuild normal view layout
@@ -112,8 +112,8 @@ func (b *Browser) renderView(source string) {
 				container.NewBorder(b.topBar, b.statusBar, nil, nil, b.content))
 
 			// Switch to normal view
-			b.window.FyneWindow.SetContent(normalLayout)
-			b.window.FyneWindow.Content().Refresh()
+			b.window.NativeWindow().SetContent(normalLayout)
+			b.window.NativeWindow().Content().Refresh()
 			b.SetStatus("Normal view")
 		}
 	})
