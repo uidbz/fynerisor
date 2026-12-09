@@ -12,8 +12,8 @@ Progress:
     a new classic type is unclassified.
   - the bridge spike now covers Button, Label, Entry, List, GridWrap,
     CheckGroup, SelectEntry, DateEntry, Calendar, ProgressBarInfinite,
-    TextGrid, RichText and FileIcon: constructors, named events, property
-    access, slot mounting and host gating (`Config.Widgets`).
+    TextGrid, RichText, FileIcon, Toolbar and Tree: constructors, named
+    events, property access, slot mounting and host gating (`Config.Widgets`).
   - still open: freeze the bridge spelling/package decision record.
 - P1 — host bridge and standardized host integration: **largely complete**.
   - `gui/scene3/hostkit` added: metadata, state defaults, standard
@@ -30,8 +30,8 @@ Progress:
   - the private-host handoff is ready as a versioned Go contract plus
     `hosttest`; adoption happens in that host's own CI (source stays private).
   - still open: the P1 exit review and any private-host feedback.
-- P2 — widget bridge and all-widget coverage: **in progress**. The first two
-  waves are in; Tree, Toolbar, charts and the remaining coverage rows are next.
+- P2 — widget bridge and all-widget coverage: **in progress**. The first three
+  waves are in; charts and the remaining coverage rows are next.
 - P3–P4 — not started.
 - P5 — deliberately deferred; kept as the clear end goal while existing v2
   apps are migrated.

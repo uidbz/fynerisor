@@ -34,6 +34,8 @@ type widgetHandle struct {
 	items    []string
 	list     *fynewidget.List
 	grid     *fynewidget.GridWrap
+	tree     *fynewidget.Tree
+	treeRows []treeRow
 }
 
 func (*widgetHandle) OpaqueType() string { return "Widget" }
@@ -61,6 +63,18 @@ func widgetHandleMethods() map[string]risor3.Function {
 				return nil, err
 			}
 			return w, nil
+		}},
+		"addAction": {Type: "(icon: string, handler: string) => Widget !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			w := args[0].(*widgetHandle)
+			return w.addAction(c, strArg(args, 1), strArg(args, 2))
+		}},
+		"addSeparator": {Type: "() => Widget !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			w := args[0].(*widgetHandle)
+			return w.addToolbarItem(c, fynewidget.NewToolbarSeparator())
+		}},
+		"addSpacer": {Type: "() => Widget !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			w := args[0].(*widgetHandle)
+			return w.addToolbarItem(c, fynewidget.NewToolbarSpacer())
 		}},
 	}
 }
@@ -222,6 +236,25 @@ func widgetFunctions(p *Page) []risor3.Function {
 			}
 			return p.newWidget("fileIcon", obj), nil
 		}),
+		makeFn("toolbar", "() => Widget !", func(c *risor3.Call, _ []any) (any, error) {
+			var obj *fynewidget.Toolbar
+			if err := guiWait(c.Context(), func() { obj = fynewidget.NewToolbar() }); err != nil {
+				return nil, err
+			}
+			return p.newWidget("toolbar", obj), nil
+		}),
+		makeFn("tree", "(rows: any[]) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			rows := parseTreeRows(args[0])
+			w := p.newWidget("tree", nil)
+			w.treeRows = rows
+			if err := guiWait(c.Context(), func() {
+				w.tree = newBridgeTree(&w.treeRows)
+				w.obj = w.tree
+			}); err != nil {
+				return nil, err
+			}
+			return w, nil
+		}),
 	}
 }
 
@@ -362,6 +395,13 @@ func (w *widgetHandle) set(c *risor3.Call, prop string, value any) error {
 				f.SetSelected(boolValue(value))
 				return
 			}
+		case "tree":
+			if prop == "rows" {
+				w.treeRows = parseTreeRows(value)
+				w.tree.Refresh()
+				w.tree.OpenAllBranches()
+				return
+			}
 		}
 		fail = fmt.Errorf("widget.%s has no settable property %q", w.kind, prop)
 	})
@@ -393,7 +433,79 @@ func (w *widgetHandle) get(c *risor3.Call, prop string) (any, error) {
 			}
 		case "list":
 			if prop == "items" {
-				out = append([]any(nil), stringAny(w.items)...)
+				out = stringAny(w.items)
+				return
+			}
+		case "gridWrap":
+			if prop == "items" {
+				out = stringAny(w.items)
+				return
+			}
+		case "checkGroup":
+			c := w.obj.(*fynewidget.CheckGroup)
+			switch prop {
+			case "selected":
+				out = stringAny(c.Selected)
+				return
+			case "options":
+				out = stringAny(c.Options)
+				return
+			}
+		case "selectEntry":
+			e := w.obj.(*fynewidget.SelectEntry)
+			if prop == "text" {
+				out = e.Text
+				return
+			}
+			if prop == "placeholder" {
+				out = e.PlaceHolder
+				return
+			}
+		case "dateEntry":
+			e := w.obj.(*fynewidget.DateEntry)
+			if prop == "text" {
+				out = e.Text
+				return
+			}
+			if prop == "date" {
+				if e.Date != nil {
+					out = e.Date.Format("2006-01-02")
+				} else {
+					out = ""
+				}
+				return
+			}
+		case "progressInfinite":
+			if prop == "running" {
+				out = w.obj.(*fynewidget.ProgressBarInfinite).Running()
+				return
+			}
+		case "textGrid":
+			t := w.obj.(*fynewidget.TextGrid)
+			switch prop {
+			case "text":
+				out = t.Text()
+				return
+			case "showLineNumbers":
+				out = t.ShowLineNumbers
+				return
+			case "showWhitespace":
+				out = t.ShowWhitespace
+				return
+			}
+		case "richText":
+			if prop == "text" {
+				out = w.obj.(*fynewidget.RichText).String()
+				return
+			}
+		case "fileIcon":
+			if prop == "selected" {
+				out = w.obj.(*fynewidget.FileIcon).Selected
+				return
+			}
+		case "tree":
+			if prop == "rows" {
+				out = treeRowData(w.treeRows)
 				return
 			}
 		}
@@ -445,6 +557,66 @@ func (w *widgetHandle) on(c *risor3.Call, event, handler string) error {
 				}
 				w.emitSelected(int(i), item)
 			}
+		case "gridWrap":
+			g := w.obj.(*fynewidget.GridWrap)
+			if event != "selected" {
+				fail = fmt.Errorf("widget.gridWrap has no event %q", event)
+				return
+			}
+			g.OnSelected = func(i fynewidget.GridWrapItemID) {
+				item := ""
+				if i >= 0 && int(i) < len(w.items) {
+					item = w.items[i]
+				}
+				w.emitSelected(int(i), item)
+			}
+		case "checkGroup":
+			if event != "changed" {
+				fail = fmt.Errorf("widget.checkGroup has no event %q", event)
+				return
+			}
+			w.obj.(*fynewidget.CheckGroup).OnChanged = func(selected []string) {
+				w.emit("changed", stringAny(selected), "")
+			}
+		case "selectEntry":
+			e := w.obj.(*fynewidget.SelectEntry)
+			switch event {
+			case "changed":
+				e.OnChanged = func(s string) { w.emit("changed", s, "") }
+			case "submitted":
+				e.OnSubmitted = func(s string) { w.emit("submitted", s, "") }
+			default:
+				fail = fmt.Errorf("widget.selectEntry has no event %q", event)
+			}
+		case "dateEntry":
+			if event != "changed" {
+				fail = fmt.Errorf("widget.dateEntry has no event %q", event)
+				return
+			}
+			w.obj.(*fynewidget.DateEntry).OnChanged = func(d *time.Time) {
+				v := ""
+				if d != nil {
+					v = d.Format("2006-01-02")
+				}
+				w.emit("changed", v, "")
+			}
+		case "calendar":
+			if event != "selected" {
+				fail = fmt.Errorf("widget.calendar has no event %q", event)
+				return
+			}
+			w.obj.(*fynewidget.Calendar).OnChanged = func(d time.Time) {
+				w.emit("selected", d.Format("2006-01-02"), "")
+			}
+		case "tree":
+			t := w.obj.(*fynewidget.Tree)
+			if event != "selected" {
+				fail = fmt.Errorf("widget.tree has no event %q", event)
+				return
+			}
+			t.OnSelected = func(uid fynewidget.TreeNodeID) {
+				w.emitSelected(0, string(uid))
+			}
 		default:
 			fail = fmt.Errorf("widget.%s has no events", w.kind)
 		}
@@ -455,7 +627,7 @@ func (w *widgetHandle) on(c *risor3.Call, event, handler string) error {
 	return fail
 }
 
-func (w *widgetHandle) emit(event, value, item string) {
+func (w *widgetHandle) emit(event string, value any, item string) {
 	w.mu.Lock()
 	handler := w.handlers[event]
 	w.mu.Unlock()
@@ -518,4 +690,106 @@ func stringAny(items []string) []any {
 		out[i] = s
 	}
 	return out
+}
+
+// treeRow is one node in the bridge tree. The parent is "" for a root row;
+// ids are strings and sibling order follows the input rows.
+type treeRow struct {
+	ID     string
+	Parent string
+	Text   string
+}
+
+func parseTreeRows(value any) []treeRow {
+	list, _ := value.([]any)
+	out := make([]treeRow, 0, len(list))
+	for _, item := range list {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		out = append(out, treeRow{
+			ID:     toText(m["id"]),
+			Parent: toText(m["parent"]),
+			Text:   toText(m["text"]),
+		})
+	}
+	return out
+}
+
+func treeRowData(rows []treeRow) []any {
+	out := make([]any, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, map[string]any{"id": r.ID, "parent": r.Parent, "text": r.Text})
+	}
+	return out
+}
+
+func treeIndex(rows []treeRow) (children map[string][]string, text map[string]string, branches map[string]bool) {
+	children = map[string][]string{}
+	text = map[string]string{}
+	branches = map[string]bool{}
+	for _, r := range rows {
+		text[r.ID] = r.Text
+		children[r.Parent] = append(children[r.Parent], r.ID)
+	}
+	for _, kids := range children {
+		for _, id := range kids {
+			branches[id] = len(children[id]) > 0
+		}
+	}
+	branches[""] = len(children[""]) > 0
+	if len(text) == 0 {
+		branches[""] = false
+	}
+	return children, text, branches
+}
+
+func newBridgeTree(rows *[]treeRow) *fynewidget.Tree {
+	return fynewidget.NewTree(
+		func(uid fynewidget.TreeNodeID) []fynewidget.TreeNodeID {
+			children, _, _ := treeIndex(*rows)
+			kids := children[string(uid)]
+			out := make([]fynewidget.TreeNodeID, len(kids))
+			for i, k := range kids {
+				out[i] = fynewidget.TreeNodeID(k)
+			}
+			return out
+		},
+		func(uid fynewidget.TreeNodeID) bool {
+			_, _, branches := treeIndex(*rows)
+			return branches[string(uid)]
+		},
+		func(bool) fyne.CanvasObject { return fynewidget.NewLabel("") },
+		func(uid fynewidget.TreeNodeID, _ bool, obj fyne.CanvasObject) {
+			_, text, _ := treeIndex(*rows)
+			if s, ok := text[string(uid)]; ok {
+				obj.(*fynewidget.Label).SetText(s)
+			}
+		},
+	)
+}
+
+func (w *widgetHandle) addToolbarItem(c *risor3.Call, item fynewidget.ToolbarItem) (any, error) {
+	if w.kind != "toolbar" {
+		return nil, fmt.Errorf("widget.%s is not a toolbar", w.kind)
+	}
+	var fail error
+	if err := guiWait(c.Context(), func() {
+		tb := w.obj.(*fynewidget.Toolbar)
+		tb.Items = append(tb.Items, item)
+		tb.Refresh()
+	}); err != nil {
+		return nil, err
+	}
+	return w, fail
+}
+
+func (w *widgetHandle) addAction(c *risor3.Call, icon, handler string) (any, error) {
+	if _, ok := w.page.entryParams[handler]; !ok {
+		return nil, fmt.Errorf("widget.toolbar.addAction: no such entry point %q", handler)
+	}
+	return w.addToolbarItem(c, fynewidget.NewToolbarAction(render.IconResource(icon), func() {
+		w.page.Call(handler, map[string]any{"id": w.id, "event": "clicked", "value": icon})
+	}))
 }

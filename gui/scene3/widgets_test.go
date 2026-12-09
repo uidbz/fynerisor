@@ -188,3 +188,71 @@ export const init = (doc: Doc, state: State): Outcome => {
 		t.Fatalf("Init: %v", err)
 	}
 }
+
+func TestWidgetBridgeToolbar(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	page, err := scene3.New([]byte(bridgeDoc), `
+export const init = (doc: Doc, state: State): Outcome => {
+  const tb = widget.toolbar();
+  const a = tb.addAction("save", "on_save_tapped");
+  const s = a.addSeparator();
+  const p = s.addSpacer();
+  const mounted = node("slot").setWidget(p);
+  ({state: state, actions: []})
+};
+export const on_save_tapped = (doc: Doc, state: State, ev: Event): Outcome => ({
+  state: state, actions: [],
+});`, scene3.Config{
+		Version: "3.0", StateText: "{taps: int}", InitialState: map[string]any{"taps": int64(0)},
+		Widgets: true,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer page.Close()
+	w := test.NewWindow(page.View())
+	defer w.Close()
+	if err := page.Init(context.Background()); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	slot, _ := page.View().LiveObject("slot")
+	box := slot.(*fyne.Container)
+	tb, ok := box.Objects[0].(*fynewidget.Toolbar)
+	if !ok {
+		t.Fatalf("slot child = %T, want toolbar", box.Objects[0])
+	}
+	if len(tb.Items) != 3 {
+		t.Fatalf("toolbar items = %d, want 3", len(tb.Items))
+	}
+}
+
+func TestWidgetBridgeTree(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	page, err := scene3.New([]byte(bridgeDoc), `
+export const init = (doc: Doc, state: State): Outcome => {
+  const rows = [{id: "a", parent: "", text: "A"}, {id: "b", parent: "a", text: "B"}];
+  const t = widget.tree(rows);
+  const t2 = t.set("rows", [{id: "root", parent: "", text: "Root"}]);
+  const mounted = node("slot").setWidget(t2);
+  ({state: state, actions: []})
+};`, scene3.Config{
+		Version: "3.0", StateText: "{taps: int}", InitialState: map[string]any{"taps": int64(0)},
+		Widgets: true,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer page.Close()
+	w := test.NewWindow(page.View())
+	defer w.Close()
+	if err := page.Init(context.Background()); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	slot, _ := page.View().LiveObject("slot")
+	box := slot.(*fyne.Container)
+	if _, ok := box.Objects[0].(*fynewidget.Tree); !ok {
+		t.Fatalf("slot child = %T, want tree", box.Objects[0])
+	}
+}
