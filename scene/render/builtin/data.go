@@ -584,3 +584,37 @@ func (l *logLive) AppendText(text string) {
 	l.list.Refresh()
 	l.list.ScrollToBottom()
 }
+
+// ------------------------------------------------------------------- list
+
+type listLive struct {
+	list  *widget.List
+	bc    *render.BuildContext
+	id    string
+	items []string
+}
+
+func newList(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
+	l := &listLive{bc: bc, id: n.ID, items: bc.List(n, "items")}
+	l.list = widget.NewList(
+		func() int { return len(l.items) },
+		func() fyne.CanvasObject { return widget.NewLabel("") },
+		func(i widget.ListItemID, obj fyne.CanvasObject) {
+			if i >= 0 && int(i) < len(l.items) {
+				obj.(*widget.Label).SetText(l.items[i])
+			}
+		},
+	)
+	l.list.OnSelected = func(i widget.ListItemID) {
+		item := ""
+		if i >= 0 && int(i) < len(l.items) {
+			item = l.items[i]
+		}
+		l.bc.Emit(l.id, "selected", map[string]any{"index": int(i), "item": item})
+	}
+	return newLeaf(l.list, func(n *scene.Node, _ scene.Fields) error {
+		l.items = bc.List(n, "items")
+		l.list.Refresh()
+		return nil
+	}), nil
+}

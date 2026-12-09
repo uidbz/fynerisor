@@ -386,6 +386,16 @@ func Specs() []scene.ComponentSpec {
 			Events: []scene.EventSpec{ev("cellTapped", "A cell was tapped; evt fields: text (the displayed cell), column, row and col (displayed position on the current page) and dataRow (index into the SetRows rows, for node.SetCell; it follows filtering and sorting).")},
 		},
 		{
+			Type: "list", Title: "List", Category: "Data", Icon: "list",
+			Doc: "A selectable list; feed it with the items prop or node.Set(\"items\", [...]) and handle the selected event.", Kind: scene.Leaf,
+			DefaultPlace: defaultPlace(320, 320),
+			DefaultProps: map[string]any{"items": []any{"Item 1", "Item 2", "Item 3"}},
+			Props: []scene.PropSpec{
+				p("items", "Items", "Data", scene.PropOptions, []any{"Item 1", "Item 2", "Item 3"}),
+			},
+			Events: []scene.EventSpec{ev("selected", "A row was selected; evt.index and evt.item identify it.")},
+		},
+		{
 			Type: "log", Title: "Log", Category: "Data", Icon: "file",
 			Doc: "A scrolling text log; the page script appends lines (node.Append).", Kind: scene.Leaf,
 			DefaultPlace: defaultPlace(560, 240),

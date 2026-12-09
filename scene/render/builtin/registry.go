@@ -62,6 +62,7 @@ func RegisterFactories(r *render.Registry) {
 	// Data.
 	r.Factory("table", newTable)
 	r.Factory("log", newLog)
+	r.Factory("list", newList)
 
 	// Navigation and composition.
 	r.Factory("hotspot", newHotspot)

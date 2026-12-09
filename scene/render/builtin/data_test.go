@@ -30,6 +30,8 @@ func dataDoc() *scene.Document {
 							Children: []*scene.Node{{ID: "e1", Type: "entry"}}},
 						{ID: "bare", Type: "button", Props: map[string]any{"text": "Bare"}},
 					}},
+				{ID: "lst", Type: "list", Place: scene.Place{X: 600, Y: 340, W: 260, H: 240},
+					Props: map[string]any{"items": []any{"alpha", "beta"}}},
 			},
 		},
 	}
@@ -239,5 +241,25 @@ func TestLogMaxLinesAndTrailingNewline(t *testing.T) {
 	v.RuntimeSet("lg", "text", "a\nb\n")
 	if len(ll.lines) != 2 || ll.lines[1] != "b" {
 		t.Fatalf("text lines = %q", ll.lines)
+	}
+}
+
+func TestListSelects(t *testing.T) {
+	a := test.NewApp()
+	defer a.Quit()
+	v := render.NewView(dataDoc(), render.Options{Registry: NewRegistry()})
+	w := test.NewWindow(v)
+	defer w.Close()
+	w.Resize(fyne.NewSize(1000, 700))
+
+	var got map[string]any
+	v.On("lst", "selected", func(ev map[string]any) { got = ev })
+	obj, ok := v.LiveObject("lst")
+	if !ok {
+		t.Fatal("no live list")
+	}
+	obj.(*widget.List).Select(1)
+	if got == nil || got["item"] != "beta" {
+		t.Fatalf("selected event = %#v, want beta", got)
 	}
 }

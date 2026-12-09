@@ -198,7 +198,7 @@ families are:
 | Display | `label`, `text`, `markdown`, `image`, `icon`, `separator`, `progress`, `activity` |
 | Shapes | `rect`, `circle`, `line` |
 | Input | `button`, `hyperlink`, `entry`, `check`, `select`, `radio`, `slider`, `form`, `field` |
-| Data | `table`, `log` |
+| Data | `table`, `list`, `log` |
 | Navigation | `hotspot`, `link`, `embed`, `slot` |
 | tie (tie-browser) | `tie.image`, `tie.gallery`, `tie.collection`, `tie.audio`, `tie.video`, `tie.document`, `tie.tags`, `tie.related` |
 

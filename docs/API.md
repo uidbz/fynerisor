@@ -1157,6 +1157,7 @@ embedding application (tie-browser registers the `tie.*` family).
 | `label` | Label | leaf | Display | text (text = ), bold (bool = false), italic (bool = false), mono (bool = false), align (enum = left), wrap (enum = off), truncation (enum = off) |  |  |
 | `line` | Line | leaf | Shapes | color (color = #ffffff), width (number = 2) |  |  |
 | `link` | Scene link | leaf | Navigation | text (string = Open), to (sceneRef = ) | tapped |  |
+| `list` | List | leaf | Data | items (options = [Item 1 Item 2 Item 3]) | selected |  |
 | `log` | Log | leaf | Data | text (text = ), maxLines (number = 1000) |  |  |
 | `markdown` | Markdown | leaf | Display | text (text = ) |  |  |
 | `padded` | Padded | ordered | Layout |  |  |  |

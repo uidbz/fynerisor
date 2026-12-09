@@ -34,9 +34,10 @@ Progress:
   Button/Label/Entry/List/GridWrap/CheckGroup/SelectEntry/DateEntry/Calendar/
   ProgressBarInfinite/TextGrid/RichText/FileIcon/Toolbar/Tree and all five
   charts are reachable. Remaining: classic-style v3 pages and the converter.
-- P3 — component/designer and host API parity: **started**. Grid rows and the
-  extra host dialogs/clipboard methods are in; component promotion and designer
-  coverage are next.
+- P3 — component/designer and host API parity: **started**. List is now a
+  document component (not only a bridge widget), grid rows are supported, and
+  the extra host dialogs/clipboard methods are in. Component promotion and
+  designer coverage continue.
 - P4 — not started.
 - P5 — deliberately deferred; kept as the clear end goal while existing v2
   apps are migrated.
