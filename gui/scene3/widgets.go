@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/storage"
 	fynewidget "fyne.io/fyne/v2/widget"
 	risor3 "github.com/deepnoodle-ai/risor/go/v3"
 
@@ -31,6 +33,7 @@ type widgetHandle struct {
 	handlers map[string]string
 	items    []string
 	list     *fynewidget.List
+	grid     *fynewidget.GridWrap
 }
 
 func (*widgetHandle) OpaqueType() string { return "Widget" }
@@ -116,6 +119,109 @@ func widgetFunctions(p *Page) []risor3.Function {
 			}
 			return w, nil
 		}),
+		makeFn("gridWrap", "(items: string[]) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			items := toStringSlice(args[0])
+			w := p.newWidget("gridWrap", nil)
+			w.items = append([]string(nil), items...)
+			if err := guiWait(c.Context(), func() {
+				w.grid = fynewidget.NewGridWrap(
+					func() int { return len(w.items) },
+					func() fyne.CanvasObject { return fynewidget.NewLabel("") },
+					func(i fynewidget.GridWrapItemID, obj fyne.CanvasObject) {
+						if i >= 0 && int(i) < len(w.items) {
+							obj.(*fynewidget.Label).SetText(w.items[i])
+						}
+					},
+				)
+				w.obj = w.grid
+			}); err != nil {
+				return nil, err
+			}
+			return w, nil
+		}),
+		makeFn("checkGroup", "(options: string[]) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			options := toStringSlice(args[0])
+			var obj *fynewidget.CheckGroup
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewCheckGroup(options, func([]string) {})
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("checkGroup", obj), nil
+		}),
+		makeFn("selectEntry", "(options: string[]) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			options := toStringSlice(args[0])
+			var obj *fynewidget.SelectEntry
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewSelectEntry(options)
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("selectEntry", obj), nil
+		}),
+		makeFn("dateEntry", "(text: string) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			text, _ := args[0].(string)
+			var obj *fynewidget.DateEntry
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewDateEntry()
+				obj.SetText(text)
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("dateEntry", obj), nil
+		}),
+		makeFn("calendar", "() => Widget !", func(c *risor3.Call, _ []any) (any, error) {
+			var obj *fynewidget.Calendar
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewCalendar(time.Now(), func(time.Time) {})
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("calendar", obj), nil
+		}),
+		makeFn("progressInfinite", "() => Widget !", func(c *risor3.Call, _ []any) (any, error) {
+			var obj *fynewidget.ProgressBarInfinite
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewProgressBarInfinite()
+				obj.Hide()
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("progressInfinite", obj), nil
+		}),
+		makeFn("textGrid", "(text: string) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			text, _ := args[0].(string)
+			var obj *fynewidget.TextGrid
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewTextGridFromString(text)
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("textGrid", obj), nil
+		}),
+		makeFn("richText", "(markdown: string) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			text, _ := args[0].(string)
+			var obj *fynewidget.RichText
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewRichTextFromMarkdown(text)
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("richText", obj), nil
+		}),
+		makeFn("fileIcon", "(uri: string) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			uri, err := storage.ParseURI(strArg(args, 0))
+			if err != nil {
+				return nil, err
+			}
+			var obj *fynewidget.FileIcon
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewFileIcon(uri)
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("fileIcon", obj), nil
+		}),
 	}
 }
 
@@ -158,6 +264,102 @@ func (w *widgetHandle) set(c *risor3.Call, prop string, value any) error {
 			if prop == "items" {
 				w.items = append([]string(nil), toStringSlice(value)...)
 				w.list.Refresh()
+				return
+			}
+		case "gridWrap":
+			if prop == "items" {
+				w.items = append([]string(nil), toStringSlice(value)...)
+				w.grid.Refresh()
+				return
+			}
+		case "checkGroup":
+			c := w.obj.(*fynewidget.CheckGroup)
+			switch prop {
+			case "selected":
+				c.SetSelected(toStringSlice(value))
+				return
+			case "options":
+				c.Options = toStringSlice(value)
+				c.Refresh()
+				return
+			}
+		case "selectEntry":
+			e := w.obj.(*fynewidget.SelectEntry)
+			switch prop {
+			case "text":
+				e.SetText(toText(value))
+				return
+			case "options":
+				e.SetOptions(toStringSlice(value))
+				return
+			case "placeholder":
+				e.PlaceHolder = toText(value)
+				return
+			}
+		case "dateEntry":
+			e := w.obj.(*fynewidget.DateEntry)
+			if prop == "text" {
+				e.SetText(toText(value))
+				return
+			}
+			if prop == "date" {
+				t, err := time.Parse("2006-01-02", toText(value))
+				if err != nil {
+					fail = err
+					return
+				}
+				e.SetDate(&t)
+				return
+			}
+		case "progressInfinite":
+			p := w.obj.(*fynewidget.ProgressBarInfinite)
+			if prop == "running" {
+				if running, _ := value.(bool); running {
+					p.Show()
+					p.Start()
+				} else {
+					p.Stop()
+					p.Hide()
+				}
+				return
+			}
+		case "textGrid":
+			t := w.obj.(*fynewidget.TextGrid)
+			switch prop {
+			case "text":
+				t.SetText(toText(value))
+				return
+			case "tabWidth":
+				t.TabWidth = int(numArg([]any{value}, 0))
+				t.Refresh()
+				return
+			case "showLineNumbers":
+				t.ShowLineNumbers, _ = value.(bool)
+				t.Refresh()
+				return
+			case "showWhitespace":
+				t.ShowWhitespace, _ = value.(bool)
+				t.Refresh()
+				return
+			}
+		case "richText":
+			if prop == "text" {
+				w.obj.(*fynewidget.RichText).ParseMarkdown(toText(value))
+				return
+			}
+		case "fileIcon":
+			f := w.obj.(*fynewidget.FileIcon)
+			switch prop {
+			case "uri":
+				uri, err := storage.ParseURI(toText(value))
+				if err != nil {
+					fail = err
+					return
+				}
+				f.SetURI(uri)
+				return
+			case "selected":
+				f.SetSelected(boolValue(value))
 				return
 			}
 		}
@@ -303,6 +505,11 @@ func (h *nodeHandle) setNodeWidget(c *risor3.Call, value any) (any, error) {
 		return nil, errors.New(fail)
 	}
 	return h, nil
+}
+
+func boolValue(v any) bool {
+	b, _ := v.(bool)
+	return b
 }
 
 func stringAny(items []string) []any {

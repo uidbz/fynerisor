@@ -147,3 +147,44 @@ func numberValue(v any) float64 {
 	}
 	return -1
 }
+
+// TestWidgetBridgeWave2 keeps the second constructor wave compiling and
+// exercising its property surface; event callbacks are covered by the shared
+// widget smoke pattern as the bridge grows.
+func TestWidgetBridgeWave2(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	page, err := scene3.New([]byte(bridgeDoc), `
+export const init = (doc: Doc, state: State): Outcome => {
+  const cg = widget.checkGroup(["a", "b"]);
+  const cgSel = cg.set("selected", ["a"]);
+  const se = widget.selectEntry(["x", "y"]);
+  const seText = se.set("text", "x");
+  const de = widget.dateEntry("2026-12-09");
+  const cal = widget.calendar();
+  const pin = widget.progressInfinite();
+  const running = pin.set("running", false);
+  const tg = widget.textGrid("line 1\nline 2");
+  const tgText = tg.set("text", "line 3");
+  const rt = widget.richText("# Title");
+  const fi = widget.fileIcon("file:///tmp/example.txt");
+  const gw = widget.gridWrap(["g1", "g2"]);
+  const gwItems = gw.set("items", ["g3"]);
+  ({state: state, actions: []})
+};`, scene3.Config{
+		Version:      "3.0",
+		StateText:    `{taps: int, text: string}`,
+		InitialState: map[string]any{"taps": int64(0), "text": ""},
+		Widgets:      true,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer page.Close()
+	w := test.NewWindow(page.View())
+	defer w.Close()
+	if err := page.Init(context.Background()); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+}

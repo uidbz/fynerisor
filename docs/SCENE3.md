@@ -317,9 +317,11 @@ export const init = (doc: Doc, state: State): Outcome => {
 };
 ```
 
-- Constructors are namespaced under `widget.*`; the current slice is Button,
-  Label, Entry and List. The full bridge expands from the widget coverage
-  manifest.
+- Constructors are namespaced under `widget.*`. The current slice covers
+  Button, Label, Entry, List, GridWrap, CheckGroup, SelectEntry, DateEntry,
+  Calendar, ProgressBarInfinite, TextGrid, RichText and FileIcon. Tree,
+  Toolbar and charts remain on the bridge burn-down; the full list is the
+  widget coverage manifest.
 - Events are **named entry points**, never closures.
 - `setWidget` mounts the result in a `slot` node; the slot owns the child.
 - The bridge is runtime-only: it is not written to the document and the
