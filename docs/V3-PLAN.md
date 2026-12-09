@@ -22,8 +22,11 @@ Progress:
   - tie-browser uses hostkit and the native shell; its local `script3.go` and
     `scenehelpers.go` lifecycle helpers are gone, and the dependency is pinned
     to the hostkit commit.
-  - still open: tie-browser conformance hook, private-host handoff and
-    migration note, and the P1 exit review.
+  - tie-browser now runs the shared `hosttest` suite through its real
+    `renderScene` path.
+  - the private-host handoff is ready as a versioned Go contract plus
+    `hosttest`; adoption happens in that host's own CI (source stays private).
+  - still open: the P1 exit review and any private-host feedback.
 - P2–P4 — not started.
 - P5 — deliberately deferred; kept as the clear end goal while existing v2
   apps are migrated.
