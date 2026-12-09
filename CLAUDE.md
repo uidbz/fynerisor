@@ -343,6 +343,7 @@ documentation, each kind of fact has exactly ONE owner:
 | Architecture doctrine (why documents + scripts coexist; the v2/v3 kernel axis) | `docs/DIRECTION.md` |
 | Scene3 (Risor v3) page contract, events/actions/handles, host surface, embedding | `docs/SCENE3.md` (guide) + `gui/scene3/README.md` (package surface) |
 | Risor v2 → v3 migration, support ladder, idiom translation, v3 syntax rules | `docs/MIGRATION-V2-V3.md` |
+| V3-only endgame: host bridge, widget coverage, v2 removal plan | `docs/V3-PLAN.md` |
 | Active cross-repo roadmap | `docs/CONVERGENCE.md` |
 | LLM-reader index | `llms.txt` — links + one-liners only, no content dumps |
 | Package docs for godoc | `doc.go` |
@@ -358,6 +359,7 @@ documentation, each kind of fact has exactly ONE owner:
 - `docs/SCENES.md` - Scene document format and runtime
 - `docs/SCENE3.md` - The Risor v3 page kernel (guide); surface in `gui/scene3/README.md`
 - `docs/MIGRATION-V2-V3.md` - Risor v2 → v3 ladder, port recipe, syntax rules
+- `docs/V3-PLAN.md` - V3-only endgame: host bridge, all-widget coverage, v2 removal plan
 - `docs/HANDLERS.md` - Scene handler convention (`fynerisor handlers`)
 - `docs/DESIGNER.md` - Scene designer guide and architecture
 - `docs/EXAMPLES.md` - Example descriptions

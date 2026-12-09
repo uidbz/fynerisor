@@ -10,6 +10,7 @@ Risor bindings for the [Fyne](https://fyne.io/) GUI toolkit.
 
 - [Overview](#overview)
 - [Choose your path](#choose-your-path)
+- [V3 plan](V3-PLAN.md)
 - [Installation](#installation)
 - [Classic scripts (Risor v2)](#classic-scripts-risor-v2)
 - [The window object](#the-window-object)

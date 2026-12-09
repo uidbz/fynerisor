@@ -337,6 +337,7 @@ Start with the path you chose above, then use the reference when you need exact 
 - [Scene designer](docs/DESIGNER.md) — gestures, inspector, outline, saving, embedding the editor
 - [Handlers](docs/HANDLERS.md) — the `on_<node>_<event>` convention on both kernels
 - [Migration: v2 → v3](docs/MIGRATION-V2-V3.md) — support ladder, port recipe, idiom translation, v3 syntax
+- [V3 plan](docs/V3-PLAN.md) — host bridge, full widget coverage, and removing Risor v2
 - [Concurrency](docs/CONCURRENCY.md) — the VM goroutine, `guithread`, `go()`, host bridges
 - [Tie module](docs/TIE_MODULE.md) — triple store, media, tables
 - [Changelog](CHANGELOG.md) — release history and breaking changes

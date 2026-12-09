@@ -34,6 +34,7 @@ Version: 0.17.0 · Risor v2.2+ (classic) · Risor go/v3 rc.3 (scene3) · Fyne v2
 - [docs/SCENE3.md](docs/SCENE3.md): the human guide to the Risor v3 page kernel — mental model, complete example, boot order, state/events/actions, handles, property bindings, `host()`/`HostBase`, embedding via `scene3.Open`, limits, testing, gotchas.
 - [gui/scene3/README.md](gui/scene3/README.md): the scene3 package reference — Config fields, Open/New, Page methods, script environment, HostDecl, threading, tests.
 - [docs/MIGRATION-V2-V3.md](docs/MIGRATION-V2-V3.md): the v2 → v3 ladder, port recipe, idiom translation table, v3 syntax rules and the porting traps found in production.
+- [docs/V3-PLAN.md](docs/V3-PLAN.md): current-state assessment and implementation plan — host bridge/hostkit, all-widget coverage, component/designer parity, migration, and removal of Risor v2.
 - [docs/DESIGNER.md](docs/DESIGNER.md): the in-place scene designer — gestures, inspector, architecture, embedding, status/roadmap.
 - [docs/EXAMPLES.md](docs/EXAMPLES.md): worked example walkthroughs.
 - [docs/DIRECTION.md](docs/DIRECTION.md): doctrine — why scene documents and the Risor widget API coexist (one page model, two layers).

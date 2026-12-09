@@ -1,7 +1,9 @@
 # Convergence plan: connect the document layer to production usage
 
 Status: active plan (2026-11-12). Rationale and doctrine: [DIRECTION.md](DIRECTION.md).
-The problem this plan fixes is concrete: the scene stacks and the script stacks
+The v3-only endgame, host bridge and full widget-coverage work are in
+[V3-PLAN.md](V3-PLAN.md); this document remains the document/component
+convergence plan. The problem this plan fixes is concrete: the scene stacks and the script stacks
 did not serve each other's flagship workloads — `scene/builtin` lacked the
 components production data-tool apps live on (`form`, `table`, `log`; added
 in M1), and browser hosts have not all opted into scene pages even though
