@@ -312,7 +312,11 @@ func newOrdered(kind string) func(*render.BuildContext, *scene.Node) (render.Liv
 		case "hbox":
 			box, axis = container.NewHBox(), 'x'
 		case "grid":
-			box = container.NewGridWithColumns(int(bc.Num(n, "cols", 2)))
+			if rows := int(bc.Num(n, "rows", 0)); rows > 0 {
+				box = container.NewGridWithRows(rows)
+			} else {
+				box = container.NewGridWithColumns(int(bc.Num(n, "cols", 2)))
+			}
 		case "gridwrap":
 			box = container.NewGridWrap(fyne.NewSize(120, 120))
 		case "stack":
@@ -332,7 +336,11 @@ func (l *orderedLive) Object() fyne.CanvasObject { return l.box }
 
 func (l *orderedLive) Update(n *scene.Node, _ scene.Fields) error {
 	if l.kind == "grid" {
-		l.box.Layout = layout.NewGridLayoutWithColumns(int(l.bc.Num(n, "cols", 2)))
+		if rows := int(l.bc.Num(n, "rows", 0)); rows > 0 {
+			l.box.Layout = layout.NewGridLayoutWithRows(rows)
+		} else {
+			l.box.Layout = layout.NewGridLayoutWithColumns(int(l.bc.Num(n, "cols", 2)))
+		}
 		l.box.Refresh()
 	}
 	return nil

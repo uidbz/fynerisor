@@ -49,6 +49,27 @@ func FileChooser(win fyne.Window, title, start string, cb func(path string)) {
 	})
 }
 
+// SaveFileChooser opens a save-file picker overlay on win. A start path
+// prefills the directory and file name.
+func SaveFileChooser(win fyne.Window, title, start string, cb func(path string)) {
+	dir, name := "", ""
+	if start != "" {
+		dir, name = filepath.Split(filepath.FromSlash(start))
+		dir = strings.TrimRight(dir, `/\`)
+	}
+	d := kdefilepicker.NewSaveDialog(dir, name)
+	if title != "" {
+		d.SetTitle(title)
+	}
+	d.SetOnAccept(func(path string) {
+		if cb != nil {
+			cb(path)
+		}
+	})
+	d.SetOnCancel(func() {})
+	guithread.Do(func() { d.ShowOverlay(win) })
+}
+
 func newChooser(mode kdefilepicker.Mode, start, title string, cb func(path string)) *kdefilepicker.Dialog {
 	var d *kdefilepicker.Dialog
 	switch mode {

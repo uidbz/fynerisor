@@ -256,3 +256,30 @@ export const init = (doc: Doc, state: State): Outcome => {
 		t.Fatalf("slot child = %T, want tree", box.Objects[0])
 	}
 }
+
+func TestWidgetBridgeCharts(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	page, err := scene3.New([]byte(bridgeDoc), `
+export const init = (doc: Doc, state: State): Outcome => {
+  const bar = widget.barChart("Sales", "Revenue", ["Q1", "Q2"], [10.0, 20.0]);
+  const line = widget.lineChart("Line", "x", "y", [1.0, 2.0], [3.0, 4.0]);
+  const scatter = widget.scatterChart("Scatter", "x", "y", [1.0, 2.0], [3.0, 4.0]);
+  const hist = widget.histogram("Hist", "x", "y", [1.0, 2.0, 2.0], 4);
+  const box = widget.boxPlot("Box", "y", ["a", "b"], [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0]]);
+  const mounted = node("slot").setWidget(box);
+  ({state: state, actions: []})
+};`, scene3.Config{
+		Version: "3.0", StateText: "{taps: int}", InitialState: map[string]any{"taps": int64(0)},
+		Widgets: true,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer page.Close()
+	w := test.NewWindow(page.View())
+	defer w.Close()
+	if err := page.Init(context.Background()); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+}

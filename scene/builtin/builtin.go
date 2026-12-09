@@ -84,7 +84,10 @@ func Specs() []scene.ComponentSpec {
 			Type: "grid", Title: "Grid", Category: "Layout", Icon: "grid",
 			Doc: "Children in a fixed number of columns.", Kind: scene.Ordered,
 			DefaultPlace: defaultPlace(320, 240),
-			Props:        []scene.PropSpec{num("cols", "Columns", "Layout", 2, 1, 32)},
+			Props: []scene.PropSpec{
+				num("cols", "Columns", "Layout", 2, 1, 32),
+				num("rows", "Rows (0 = use columns)", "Layout", 0, 0, 32),
+			},
 		},
 		{
 			Type: "gridwrap", Title: "Grid wrap", Category: "Layout", Icon: "grid",

@@ -317,3 +317,20 @@ func TestHostCopyText(t *testing.T) {
 		t.Fatalf("clipboard = %q", got)
 	}
 }
+
+func TestHostSaveAndColorEvents(t *testing.T) {
+	h := newSinkHost()
+	h.base.ShowSave = func(_ fyne.Window, _, _ string, cb func(string)) { cb("/tmp/out.txt") }
+	call(t, "saveFile", h.base, "save", "Save", "")
+	ev := h.waitEvent(t, "picked")
+	if ev["id"] != "save" || ev["path"] != "/tmp/out.txt" {
+		t.Fatalf("save event = %#v", ev)
+	}
+
+	h.base.ShowColor = func(_ fyne.Window, _, _ string, cb func(string)) { cb("#11223344") }
+	call(t, "pickColor", h.base, "color", "Colour")
+	ev = h.waitEvent(t, "picked")
+	if ev["id"] != "color" || ev["path"] != "#11223344" {
+		t.Fatalf("color event = %#v", ev)
+	}
+}

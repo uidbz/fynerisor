@@ -319,9 +319,9 @@ export const init = (doc: Doc, state: State): Outcome => {
 
 - Constructors are namespaced under `widget.*`. The current slice covers
   Button, Label, Entry, List, GridWrap, CheckGroup, SelectEntry, DateEntry,
-  Calendar, ProgressBarInfinite, TextGrid, RichText, FileIcon, Toolbar and
-  Tree. Charts remain on the bridge burn-down; the full list is the widget
-  coverage manifest.
+  Calendar, ProgressBarInfinite, TextGrid, RichText, FileIcon, Toolbar,
+  Tree, and the bar/line/scatter/histogram/boxplot charts. The full list is
+  the widget coverage manifest; chart events are the next chart refinement.
 - Events are **named entry points**, never closures.
 - `setWidget` mounts the result in a `slot` node; the slot owns the child.
 - The bridge is runtime-only: it is not written to the document and the
@@ -370,7 +370,7 @@ everything a host does asynchronously answers as an event.
 | Process | `execWait(argv)` (quick, bounded), `startExec(id, argv)` → `onJob` |
 | Network | `fetch(id, method, url, headers, body)`, `fetchSave(id, url, path)` → `onJob` |
 | Dialogs | `pickFolder(id, …)`, `pickFile(id, …)` → `onPicked`, `confirm(id, …)` → `onConfirm` |
-| Misc | `copyText(text)`, `fmtTime(secs, layout)` |
+| Misc | `copyText(text)`, `readText()`, `fmtTime(secs, layout)` |
 
 `fetch` never blocks a run: it starts the request and dispatches `onJob` with
 `ok` (2xx), `code`, `out` (transport error), and `result` (the response body,

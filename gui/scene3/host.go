@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/color"
 	"io"
 	"net/http"
 	"os"
@@ -59,7 +60,9 @@ type HostBase struct {
 	// a real dialog.
 	ShowFolder  func(win fyne.Window, title, start string, cb func(path string))
 	ShowFile    func(win fyne.Window, title, start string, cb func(path string))
+	ShowSave    func(win fyne.Window, title, start string, cb func(path string))
 	ShowConfirm func(win fyne.Window, title, body string, cb func(ok bool))
+	ShowColor   func(win fyne.Window, title, start string, cb func(hex string))
 }
 
 // NewHostBase returns a HostBase with the fyne dialog defaults wired.
@@ -68,7 +71,9 @@ func NewHostBase(win fyne.Window) *HostBase {
 		Window:      win,
 		ShowFolder:  FolderChooser,
 		ShowFile:    FileChooser,
+		ShowSave:    SaveFileChooser,
 		ShowConfirm: showConfirmDialog,
+		ShowColor:   showColorDialog,
 	}
 }
 
@@ -82,6 +87,18 @@ func (*HostBase) OpaqueType() string { return "Host" }
 func showConfirmDialog(win fyne.Window, title, body string, cb func(ok bool)) {
 	guithread.Do(func() {
 		dialog.ShowConfirm(title, body, func(ok bool) { cb(ok) }, win)
+	})
+}
+
+func showColorDialog(win fyne.Window, title, _ string, cb func(hex string)) {
+	guithread.Do(func() {
+		dialog.ShowColorPicker(title, "", func(c color.Color) {
+			if c == nil {
+				return
+			}
+			r, g, b, a := c.RGBA()
+			cb(fmt.Sprintf("#%02x%02x%02x%02x", r>>8, g>>8, b>>8, a>>8))
+		}, win)
 	})
 }
 
@@ -524,6 +541,47 @@ func numArg(args []any, i int) int64 {
 	return 0
 }
 
+// Info opens an information dialog. It is UI-only; no answer event is sent.
+func (h *HostBase) Info(title, body string) {
+	guithread.Do(func() { dialog.ShowInformation(title, body, h.Window) })
+}
+
+// ShowError opens an error dialog. It is UI-only; no answer event is sent.
+func (h *HostBase) ShowError(title, body string) {
+	guithread.Do(func() { dialog.ShowError(errors.New(body), h.Window) })
+}
+
+// ReadText returns the system clipboard text.
+func (h *HostBase) ReadText() string {
+	var text string
+	guithread.DoAndWait(func() {
+		if app := fyne.CurrentApp(); app != nil {
+			text = app.Clipboard().Content()
+		}
+	})
+	return text
+}
+
+// SaveFile opens a save-file chooser; the answer is onPicked.
+func (h *HostBase) SaveFile(id, title, start string) {
+	if h.ShowSave == nil {
+		return
+	}
+	h.ShowSave(h.Window, title, start, func(path string) {
+		go h.send("onPicked", PickedEvent(id, path))
+	})
+}
+
+// PickColor opens a colour picker; the answer is onPicked with a hex string.
+func (h *HostBase) PickColor(id, title string) {
+	if h.ShowColor == nil {
+		return
+	}
+	h.ShowColor(h.Window, title, "", func(hex string) {
+		go h.send("onPicked", PickedEvent(id, hex))
+	})
+}
+
 // HostMethods returns the generic method table, keyed by the script
 // names. Hosts merge it with their domain methods into one OpaqueType.
 func HostMethods() map[string]risor3.Function {
@@ -632,6 +690,25 @@ func HostMethods() map[string]risor3.Function {
 		}),
 		"confirm": hostMethod("(id: string, title: string, body: string) => null", func(_ *risor3.Call, a []any) (any, error) {
 			baseOf(a[0]).Confirm(strArg(a, 1), strArg(a, 2), strArg(a, 3))
+			return nil, nil
+		}),
+		"info": hostMethod("(title: string, body: string) => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).Info(strArg(a, 1), strArg(a, 2))
+			return nil, nil
+		}),
+		"showError": hostMethod("(title: string, body: string) => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).ShowError(strArg(a, 1), strArg(a, 2))
+			return nil, nil
+		}),
+		"readText": hostMethod("() => string", func(_ *risor3.Call, a []any) (any, error) {
+			return baseOf(a[0]).ReadText(), nil
+		}),
+		"saveFile": hostMethod("(id: string, title: string, start: string) => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).SaveFile(strArg(a, 1), strArg(a, 2), strArg(a, 3))
+			return nil, nil
+		}),
+		"pickColor": hostMethod("(id: string, title: string) => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).PickColor(strArg(a, 1), strArg(a, 2))
 			return nil, nil
 		}),
 		"fmtTime": hostMethod("(secs: int, layout: string) => string", func(_ *risor3.Call, a []any) (any, error) {

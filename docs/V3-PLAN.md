@@ -30,9 +30,14 @@ Progress:
   - the private-host handoff is ready as a versioned Go contract plus
     `hosttest`; adoption happens in that host's own CI (source stays private).
   - still open: the P1 exit review and any private-host feedback.
-- P2 — widget bridge and all-widget coverage: **in progress**. The first three
-  waves are in; charts and the remaining coverage rows are next.
-- P3–P4 — not started.
+- P2 — widget bridge and all-widget coverage: **bridge surface complete**.
+  Button/Label/Entry/List/GridWrap/CheckGroup/SelectEntry/DateEntry/Calendar/
+  ProgressBarInfinite/TextGrid/RichText/FileIcon/Toolbar/Tree and all five
+  charts are reachable. Remaining: classic-style v3 pages and the converter.
+- P3 — component/designer and host API parity: **started**. Grid rows and the
+  extra host dialogs/clipboard methods are in; component promotion and designer
+  coverage are next.
+- P4 — not started.
 - P5 — deliberately deferred; kept as the clear end goal while existing v2
   apps are migrated.
 

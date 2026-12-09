@@ -1146,7 +1146,7 @@ embedding application (tie-browser registers the `tie.*` family).
 | `field` | Field | ordered | Input | label (string = Field), help (string = ) |  |  |
 | `form` | Form | ordered | Input | submit-text (string = ), cancel-text (string = ) | submitted, cancelled |  |
 | `free` | Free canvas | free | Layout | designW (number = 1600), designH (number = 900), scale (enum = fit), background (asset = ), backgroundFill (enum = stretch), letterbox (color = #000000), backgroundColor (color = ), clip (bool = false), scaleText (bool = true) |  |  |
-| `grid` | Grid | ordered | Layout | cols (number = 2) |  |  |
+| `grid` | Grid | ordered | Layout | cols (number = 2), rows (number = 0) |  |  |
 | `gridwrap` | Grid wrap | ordered | Layout |  |  |  |
 | `hbox` | Horizontal box | ordered | Layout |  |  |  |
 | `hotspot` | Hotspot | leaf | Navigation | shape (enum = rect), fill (color = #ffffff00), hoverFill (color = #ffffff33), stroke (color = #ffffffaa), strokeWidth (number = 1), points (points), label (string = ), showInPlay (bool = false) | tapped, doubleTapped, secondaryTapped, hoverIn, hoverOut |  |

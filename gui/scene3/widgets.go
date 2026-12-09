@@ -11,6 +11,7 @@ import (
 	fynewidget "fyne.io/fyne/v2/widget"
 	risor3 "github.com/deepnoodle-ai/risor/go/v3"
 
+	risorchart "github.com/uidbz/fynerisor/gui/chart"
 	"github.com/uidbz/fynerisor/scene/render"
 )
 
@@ -255,6 +256,81 @@ func widgetFunctions(p *Page) []risor3.Function {
 			}
 			return w, nil
 		}),
+		makeFn("barChart", "(title: string, ylabel: string, labels: string[], values: float[]) => Widget !",
+			func(c *risor3.Call, args []any) (any, error) {
+				var obj *risorchart.BarChart
+				var err error
+				if waitErr := guiWait(c.Context(), func() {
+					obj, err = risorchart.NewBarChart(strArg(args, 0), strArg(args, 1),
+						toStringSlice(args[2]), toFloatSlice(args[3]))
+				}); waitErr != nil {
+					return nil, waitErr
+				}
+				if err != nil {
+					return nil, err
+				}
+				return p.newWidget("barChart", obj), nil
+			}),
+		makeFn("lineChart", "(title: string, xlabel: string, ylabel: string, x: float[], y: float[]) => Widget !",
+			func(c *risor3.Call, args []any) (any, error) {
+				var obj *risorchart.LineChart
+				var err error
+				if waitErr := guiWait(c.Context(), func() {
+					obj, err = risorchart.NewLineChart(strArg(args, 0), strArg(args, 1), strArg(args, 2),
+						toFloatSlice(args[3]), toFloatSlice(args[4]))
+				}); waitErr != nil {
+					return nil, waitErr
+				}
+				if err != nil {
+					return nil, err
+				}
+				return p.newWidget("lineChart", obj), nil
+			}),
+		makeFn("scatterChart", "(title: string, xlabel: string, ylabel: string, x: float[], y: float[]) => Widget !",
+			func(c *risor3.Call, args []any) (any, error) {
+				var obj *risorchart.ScatterChart
+				var err error
+				if waitErr := guiWait(c.Context(), func() {
+					obj, err = risorchart.NewScatterChart(strArg(args, 0), strArg(args, 1), strArg(args, 2),
+						toFloatSlice(args[3]), toFloatSlice(args[4]))
+				}); waitErr != nil {
+					return nil, waitErr
+				}
+				if err != nil {
+					return nil, err
+				}
+				return p.newWidget("scatterChart", obj), nil
+			}),
+		makeFn("histogram", "(title: string, xlabel: string, ylabel: string, values: float[], bins: int) => Widget !",
+			func(c *risor3.Call, args []any) (any, error) {
+				var obj *risorchart.Histogram
+				var err error
+				if waitErr := guiWait(c.Context(), func() {
+					obj, err = risorchart.NewHistogram(strArg(args, 0), strArg(args, 1), strArg(args, 2),
+						toFloatSlice(args[3]), int(numArg(args, 4)))
+				}); waitErr != nil {
+					return nil, waitErr
+				}
+				if err != nil {
+					return nil, err
+				}
+				return p.newWidget("histogram", obj), nil
+			}),
+		makeFn("boxPlot", "(title: string, ylabel: string, labels: string[], datasets: float[][]) => Widget !",
+			func(c *risor3.Call, args []any) (any, error) {
+				var obj *risorchart.BoxPlot
+				var err error
+				if waitErr := guiWait(c.Context(), func() {
+					obj, err = risorchart.NewBoxPlot(strArg(args, 0), strArg(args, 1),
+						toStringSlice(args[2]), toFloatMatrix(args[3]))
+				}); waitErr != nil {
+					return nil, waitErr
+				}
+				if err != nil {
+					return nil, err
+				}
+				return p.newWidget("boxPlot", obj), nil
+			}),
 	}
 }
 
@@ -792,4 +868,31 @@ func (w *widgetHandle) addAction(c *risor3.Call, icon, handler string) (any, err
 	return w.addToolbarItem(c, fynewidget.NewToolbarAction(render.IconResource(icon), func() {
 		w.page.Call(handler, map[string]any{"id": w.id, "event": "clicked", "value": icon})
 	}))
+}
+
+func toFloatSlice(v any) []float64 {
+	list, _ := v.([]any)
+	out := make([]float64, 0, len(list))
+	for _, item := range list {
+		switch n := item.(type) {
+		case float64:
+			out = append(out, n)
+		case float32:
+			out = append(out, float64(n))
+		case int:
+			out = append(out, float64(n))
+		case int64:
+			out = append(out, float64(n))
+		}
+	}
+	return out
+}
+
+func toFloatMatrix(v any) [][]float64 {
+	list, _ := v.([]any)
+	out := make([][]float64, 0, len(list))
+	for _, item := range list {
+		out = append(out, toFloatSlice(item))
+	}
+	return out
 }
