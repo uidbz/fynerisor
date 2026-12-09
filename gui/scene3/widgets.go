@@ -1,0 +1,314 @@
+package scene3
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+
+	"fyne.io/fyne/v2"
+	fynewidget "fyne.io/fyne/v2/widget"
+	risor3 "github.com/deepnoodle-ai/risor/go/v3"
+
+	"github.com/uidbz/fynerisor/scene/render"
+)
+
+// The v3 widget bridge is the imperative escape hatch for content the document
+// cannot express. It is deliberately small: constructors create live widgets,
+// events are named entry points (never closures), and a slot mounts the
+// result. The bridge is host-gated by Config.Widgets because the widget graph
+// is runtime-only and cannot be edited or serialised by the designer.
+//
+// This first slice covers Button, Entry, Label and List. The full bridge
+// expands the same shape from the widget coverage manifest.
+
+type widgetHandle struct {
+	page *Page
+	id   string
+	kind string
+	obj  fyne.CanvasObject
+
+	mu       sync.Mutex
+	handlers map[string]string
+	items    []string
+	list     *fynewidget.List
+}
+
+func (*widgetHandle) OpaqueType() string { return "Widget" }
+
+func widgetHandleMethods() map[string]risor3.Function {
+	return map[string]risor3.Function{
+		"set": {Type: "(prop: string, value: any) => Widget !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			w := args[0].(*widgetHandle)
+			prop, _ := args[1].(string)
+			if err := w.set(c, prop, args[2]); err != nil {
+				return nil, err
+			}
+			return w, nil
+		}},
+		"get": {Type: "(prop: string) => any", Impl: func(c *risor3.Call, args []any) (any, error) {
+			w := args[0].(*widgetHandle)
+			prop, _ := args[1].(string)
+			return w.get(c, prop)
+		}},
+		"on": {Type: "(event: string, handler: string) => Widget !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			w := args[0].(*widgetHandle)
+			event, _ := args[1].(string)
+			handler, _ := args[2].(string)
+			if err := w.on(c, event, handler); err != nil {
+				return nil, err
+			}
+			return w, nil
+		}},
+	}
+}
+
+// widgetFunctions declares the constructors. Names are namespaced under
+// "widget."; the host enables the whole namespace with Config.Widgets.
+func widgetFunctions(p *Page) []risor3.Function {
+	makeFn := func(name, typ string, fn func(*risor3.Call, []any) (any, error)) risor3.Function {
+		return risor3.Function{Name: "widget." + name, Type: typ, Impl: fn}
+	}
+	return []risor3.Function{
+		makeFn("button", "(text: string) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			text, _ := args[0].(string)
+			var obj *fynewidget.Button
+			if err := guiWait(c.Context(), func() { obj = fynewidget.NewButton(text, nil) }); err != nil {
+				return nil, err
+			}
+			return p.newWidget("button", obj), nil
+		}),
+		makeFn("label", "(text: string) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			text, _ := args[0].(string)
+			var obj *fynewidget.Label
+			if err := guiWait(c.Context(), func() { obj = fynewidget.NewLabel(text) }); err != nil {
+				return nil, err
+			}
+			return p.newWidget("label", obj), nil
+		}),
+		makeFn("entry", "(text: string) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			text, _ := args[0].(string)
+			var obj *fynewidget.Entry
+			if err := guiWait(c.Context(), func() {
+				obj = fynewidget.NewEntry()
+				obj.SetText(text)
+			}); err != nil {
+				return nil, err
+			}
+			return p.newWidget("entry", obj), nil
+		}),
+		makeFn("list", "(items: string[]) => Widget !", func(c *risor3.Call, args []any) (any, error) {
+			items := toStringSlice(args[0])
+			w := p.newWidget("list", nil)
+			w.items = append([]string(nil), items...)
+			if err := guiWait(c.Context(), func() {
+				w.list = fynewidget.NewList(
+					func() int { return len(w.items) },
+					func() fyne.CanvasObject { return fynewidget.NewLabel("") },
+					func(i fynewidget.ListItemID, obj fyne.CanvasObject) {
+						if i >= 0 && i < len(w.items) {
+							obj.(*fynewidget.Label).SetText(w.items[i])
+						}
+					},
+				)
+				w.obj = w.list
+			}); err != nil {
+				return nil, err
+			}
+			return w, nil
+		}),
+	}
+}
+
+func (p *Page) newWidget(kind string, obj fyne.CanvasObject) *widgetHandle {
+	return &widgetHandle{
+		page: p, id: fmt.Sprintf("widget-%d", p.widgetSeq.Add(1)),
+		kind: kind, obj: obj, handlers: map[string]string{},
+	}
+}
+
+func (w *widgetHandle) set(c *risor3.Call, prop string, value any) error {
+	var fail error
+	err := guiWait(c.Context(), func() {
+		switch w.kind {
+		case "button":
+			b := w.obj.(*fynewidget.Button)
+			if prop == "text" {
+				b.SetText(toText(value))
+				return
+			}
+			if prop == "disabled" {
+				if disabled, _ := value.(bool); disabled {
+					b.Disable()
+				} else {
+					b.Enable()
+				}
+				return
+			}
+		case "label":
+			if prop == "text" {
+				w.obj.(*fynewidget.Label).SetText(toText(value))
+				return
+			}
+		case "entry":
+			if prop == "text" {
+				w.obj.(*fynewidget.Entry).SetText(toText(value))
+				return
+			}
+		case "list":
+			if prop == "items" {
+				w.items = append([]string(nil), toStringSlice(value)...)
+				w.list.Refresh()
+				return
+			}
+		}
+		fail = fmt.Errorf("widget.%s has no settable property %q", w.kind, prop)
+	})
+	if err != nil {
+		return err
+	}
+	return fail
+}
+
+func (w *widgetHandle) get(c *risor3.Call, prop string) (any, error) {
+	var out any
+	var fail error
+	err := guiWait(c.Context(), func() {
+		switch w.kind {
+		case "button":
+			if prop == "text" {
+				out = w.obj.(*fynewidget.Button).Text
+				return
+			}
+		case "label":
+			if prop == "text" {
+				out = w.obj.(*fynewidget.Label).Text
+				return
+			}
+		case "entry":
+			if prop == "text" {
+				out = w.obj.(*fynewidget.Entry).Text
+				return
+			}
+		case "list":
+			if prop == "items" {
+				out = append([]any(nil), stringAny(w.items)...)
+				return
+			}
+		}
+		fail = fmt.Errorf("widget.%s has no readable property %q", w.kind, prop)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, fail
+}
+
+func (w *widgetHandle) on(c *risor3.Call, event, handler string) error {
+	if _, ok := w.page.entryParams[handler]; !ok {
+		return fmt.Errorf("widget.on: no such entry point %q", handler)
+	}
+	var fail error
+	err := guiWait(c.Context(), func() {
+		w.mu.Lock()
+		w.handlers[event] = handler
+		w.mu.Unlock()
+		switch w.kind {
+		case "button":
+			b := w.obj.(*fynewidget.Button)
+			if event != "tapped" {
+				fail = fmt.Errorf("widget.button has no event %q", event)
+				return
+			}
+			b.OnTapped = func() { w.emit("tapped", "", "") }
+		case "entry":
+			e := w.obj.(*fynewidget.Entry)
+			switch event {
+			case "changed":
+				e.OnChanged = func(s string) { w.emit("changed", s, "") }
+			case "submitted":
+				e.OnSubmitted = func(s string) { w.emit("submitted", s, "") }
+			default:
+				fail = fmt.Errorf("widget.entry has no event %q", event)
+			}
+		case "list":
+			l := w.obj.(*fynewidget.List)
+			if event != "selected" {
+				fail = fmt.Errorf("widget.list has no event %q", event)
+				return
+			}
+			l.OnSelected = func(i fynewidget.ListItemID) {
+				item := ""
+				if i >= 0 && int(i) < len(w.items) {
+					item = w.items[i]
+				}
+				w.emitSelected(int(i), item)
+			}
+		default:
+			fail = fmt.Errorf("widget.%s has no events", w.kind)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	return fail
+}
+
+func (w *widgetHandle) emit(event, value, item string) {
+	w.mu.Lock()
+	handler := w.handlers[event]
+	w.mu.Unlock()
+	if handler == "" {
+		return
+	}
+	w.page.Call(handler, map[string]any{"id": w.id, "event": event, "value": value, "item": item})
+}
+
+func (w *widgetHandle) emitSelected(index int, item string) {
+	w.mu.Lock()
+	handler := w.handlers["selected"]
+	w.mu.Unlock()
+	if handler == "" {
+		return
+	}
+	w.page.Call(handler, map[string]any{"id": w.id, "event": "selected", "index": index, "item": item})
+}
+
+// setNodeWidget mounts a bridge widget in a slot. It is the v3 counterpart of
+// the classic node.SetContent; the slot's live component owns the child.
+func (h *nodeHandle) setNodeWidget(c *risor3.Call, value any) (any, error) {
+	w, ok := value.(*widgetHandle)
+	if !ok {
+		return nil, errors.New("setWidget: expected a Widget")
+	}
+	if w.page != h.page {
+		return nil, errors.New("setWidget: widget belongs to another page")
+	}
+	var fail string
+	if err := guiWait(c.Context(), func() {
+		live, ok := h.page.view.Live(h.id)
+		if !ok {
+			fail = "no such node: " + h.id
+			return
+		}
+		setter, ok := render.UnwrapLive(live).(interface{ SetContent(fyne.CanvasObject) })
+		if !ok {
+			fail = "not a content slot: " + h.id
+			return
+		}
+		setter.SetContent(w.obj)
+	}); err != nil {
+		return nil, err
+	}
+	if fail != "" {
+		return nil, errors.New(fail)
+	}
+	return h, nil
+}
+
+func stringAny(items []string) []any {
+	out := make([]any, len(items))
+	for i, s := range items {
+		out[i] = s
+	}
+	return out
+}

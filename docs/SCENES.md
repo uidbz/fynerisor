@@ -213,7 +213,8 @@ Useful details:
   `tapped` action.
 - **`slot`** is a runtime hole. In edit mode it shows its `hint`. In classic
   play mode a script fills it with `page.Node(id).SetContent(widget)`. In
-  scene3 there is no widget constructor; use document components or a
+  scene3, a host that enables `Config.Widgets` can mount a bridge widget with
+  `node(id).setWidget(widget)`; otherwise use document components or a
   host-provided component.
 - **`embed`** hosts a nested scene document. The host supplies a
   `render.EmbedResolver`; the default `StoreResolver` loads file/http docs with

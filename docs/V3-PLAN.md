@@ -6,12 +6,13 @@ a **v3-only** fynerisor.
 
 Progress:
 
-- P0 — widget inventory and bridge spike: **in progress**.
+- P0 — widget inventory and bridge spike: **mostly complete**.
   - `gui/scene3/coverage` records a v3 route for every classic script-visible
     type (component / bridge / host / state / exempt), and its test fails when
     a new classic type is unclassified.
-  - still open: the three-widget bridge spike (Button, Entry, List) and the
-    package/API decision record.
+  - the bridge spike now covers Button, Label, Entry and List: constructors,
+    named events, slot mounting and host gating (`Config.Widgets`).
+  - still open: freeze the bridge spelling/package decision record.
 - P1 — host bridge and standardized host integration: **largely complete**.
   - `gui/scene3/hostkit` added: metadata, state defaults, standard
     open/fallback/init/dispose, `DocDecls`, `hosttest`.
@@ -27,7 +28,9 @@ Progress:
   - the private-host handoff is ready as a versioned Go contract plus
     `hosttest`; adoption happens in that host's own CI (source stays private).
   - still open: the P1 exit review and any private-host feedback.
-- P2–P4 — not started.
+- P2 — widget bridge and all-widget coverage: **started** with the
+  Button/Label/Entry/List slice; the coverage waves are next.
+- P3–P4 — not started.
 - P5 — deliberately deferred; kept as the clear end goal while existing v2
   apps are migrated.
 

@@ -274,7 +274,7 @@ const checked = bool(page().values().ok ?? false)
 | Kind | Members |
 |---|---|
 | Reads | `ID`, `type`, `name`, `prop(name)`, `props`, `place`, `children`, `parent`, `visible`, `text` |
-| Writes | `set(prop, value)`, `append(text)`, `show()`, `hide()`, `setName(name)`, `setPlace(place)`, `setRows(rows)`, `setCell(row, col, value)` |
+| Writes | `set(prop, value)`, `append(text)`, `show()`, `hide()`, `setName(name)`, `setPlace(place)`, `setRows(rows)`, `setCell(row, col, value)`, `setWidget(widget)` |
 | Listeners | `on(event, handlerName)`, `off(event)` |
 
 - `set` returns the node, so `node("title").set("text", "x").text()` works.
@@ -282,6 +282,9 @@ const checked = bool(page().values().ok ?? false)
 - `on` takes the **name** of an exported entry point, never a closure. The
   listener runs as a normal page event.
 - `off(event)` removes every listener registered for that node/event.
+
+`setWidget` mounts a widget created by the optional widget bridge in a
+`slot` node. It is only meaningful when the host enabled `Config.Widgets`.
 
 ### `page()`
 
@@ -298,6 +301,30 @@ thread with the run's context, and a cancelled run gives up rather than
 deadlocking the UI. They do not expose arbitrary Fyne widgets. In particular,
 scene3 has **no widget constructors** and no `SetContent` escape hatch; a page
 uses document components and host-provided components.
+
+## Widget bridge (early)
+
+A host can enable a small runtime widget bridge with `Config.Widgets`. It is the
+escape hatch for content the document cannot express; it is **off by default**
+because the widget graph is not serialised and cannot be edited in the designer.
+
+```risor
+export const init = (doc: Doc, state: State): Outcome => {
+  const b = widget.button("Click");
+  const wired = b.on("tapped", "on_button_tapped");
+  const mounted = node("slot").setWidget(wired);
+  ({state: state, actions: []})
+};
+```
+
+- Constructors are namespaced under `widget.*`; the current slice is Button,
+  Label, Entry and List. The full bridge expands from the widget coverage
+  manifest.
+- Events are **named entry points**, never closures.
+- `setWidget` mounts the result in a `slot` node; the slot owns the child.
+- The bridge is runtime-only: it is not written to the document and the
+  designer shows a placeholder for script-provided content.
+- Leave it disabled for untrusted pages.
 
 ## Property bindings
 
@@ -486,9 +513,10 @@ v2 → v3 translation table are in [MIGRATION-V2-V3.md](MIGRATION-V2-V3.md).
 
 ## What v3 deliberately does not have
 
-No closures that outlive a run, no `go()`, no widget constructors, no direct
-HTTP/file/process globals, no `window` sizing (the host owns the window), and
-no unbounded script lifetime. Those are not gaps to close: they are the
+No closures that outlive a run, no `go()`, no direct HTTP/file/process
+globals, no `window` sizing (the host owns the window), and no unbounded script
+lifetime. Widget constructors only exist through the host-gated bridge above,
+never as an always-on global. Those are not gaps to close: they are the
 properties that make a page analyzable, bounded, and safe to host at scale.
 
 Next: [SCENES.md](SCENES.md) for the document format,

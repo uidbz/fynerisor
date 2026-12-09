@@ -284,6 +284,9 @@ func nodeHandleMethods() map[string]risor3.Function {
 			}
 			return h, nil
 		}},
+		"setWidget": {Type: "(widget: any) => Node !", Impl: func(c *risor3.Call, args []any) (any, error) {
+			return args[0].(*nodeHandle).setNodeWidget(c, args[1])
+		}},
 		"setCell": {Type: "(row: int, col: int, value: string) => Node !", Impl: func(c *risor3.Call, args []any) (any, error) {
 			h := args[0].(*nodeHandle)
 			row := int(numArg(args, 1))

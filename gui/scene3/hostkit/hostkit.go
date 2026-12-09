@@ -128,6 +128,10 @@ type Config struct {
 	Decls     []risor3.Decl
 	Limits    risor3.Limits
 
+	// Widgets enables the v3 widget bridge for this page. Leave it off for
+	// untrusted pages; runtime-created widgets are not designer-serialisable.
+	Widgets bool
+
 	// DataOnlyScript overrides DataOnlyProgram. It must be a valid v3 program.
 	DataOnlyScript string
 }
@@ -252,6 +256,7 @@ func Open(req Request, mount func(*scene3.Page)) (*LivePage, error) {
 		Opener:       req.Config.Opener,
 		Status:       req.Config.status(),
 		Decls:        req.Config.Decls,
+		Widgets:      req.Config.Widgets,
 	}
 	if cfg.Base == "" {
 		cfg.Base = req.URL
@@ -290,6 +295,7 @@ func openDataOnly(req Request, meta Meta, mount func(*scene3.Page), reason error
 		Opener:       req.Config.Opener,
 		Status:       req.Config.status(),
 		Decls:        req.Config.Decls,
+		Widgets:      req.Config.Widgets,
 	}
 	if cfg.Base == "" {
 		cfg.Base = req.URL

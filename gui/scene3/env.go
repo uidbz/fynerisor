@@ -43,6 +43,12 @@ type Config struct {
 	// Status receives page status lines (bad actions, host messages).
 	Status func(string)
 
+	// Widgets enables the v3 widget bridge: the script can create live Fyne
+	// widgets with named entry-point handlers and mount them in a slot. The
+	// bridge is host-gated because it is runtime-only and not designer
+	// serialisable; leave it off for untrusted pages.
+	Widgets bool
+
 	// Decls extends the page environment with host-specific declarations:
 	// host functions (risor.Func) and opaque types (risor.OpaqueType).
 	// This is the extension point embedding hosts use — an embedding
@@ -108,6 +114,12 @@ func buildEnv(cfg Config, p *Page) (*risor3.Env, error) {
 	}
 	for _, fn := range hostFunctions(p) {
 		decls = append(decls, fn)
+	}
+	if cfg.Widgets {
+		decls = append(decls, risor3.OpaqueType{Name: "Widget", Methods: widgetHandleMethods()})
+		for _, fn := range widgetFunctions(p) {
+			decls = append(decls, fn)
+		}
 	}
 	for _, fn := range coreFunctions() {
 		decls = append(decls, fn)

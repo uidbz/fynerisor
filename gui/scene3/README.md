@@ -77,6 +77,7 @@ type Config struct {
     StateText    string
     InitialState any
     Limits       risor3.Limits
+    Widgets      bool
     Registry     *render.Registry
     Assets       render.AssetResolver
     Embed        render.EmbedResolver
@@ -94,6 +95,7 @@ type Config struct {
 | `StateText` | Risor type text of the page state, e.g. `{count: int, status: string}`. Empty means `map<any>`. |
 | `InitialState` | Starting state value. It must conform to `StateText`; a mismatch fails `init`. |
 | `Limits` | Per-run envelope. `DefaultLimits()` = 100k steps, 100k allocation units, 250 ms; use `DefaultLimitsWithDeadline(ms)` for handlers doing real data work. |
+| `Widgets` | Enables the runtime widget bridge (`widget.button`, … and `node.setWidget`). Off by default; the graph is not designer-serialisable. |
 | `Registry`, `Assets`, `Embed`, `Base` | Scene renderer wiring. `nil` Registry uses the standard built-in components. |
 | `Navigator`, `Opener` | Host actions for `navigate`/`back` and `open`/`play`/`pause`. |
 | `Status` | Status line and handler/init error sink. Must be goroutine-safe. |
@@ -177,7 +179,7 @@ The event union, actions, handles, and property bindings are documented in
 
 - `node("id")` reads `ID`, `type`, `name`, `prop`, `props`, `place`, `children`,
   `parent`, `visible`, `text`; writes with `set`, `append`, `show`, `hide`,
-  `setName`, `setPlace`, `setRows`, `setCell`; registers named listeners with
+  `setName`, `setPlace`, `setRows`, `setCell`, `setWidget`; registers named listeners with
   `on(event, handlerName)` / `off(event)`.
 - `page()` has `node`, `values`, `find`, `root`, `title`.
 - A prop containing `${expr}` re-evaluates against the state after every run.

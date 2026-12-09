@@ -58,6 +58,9 @@ type Page struct {
 	// the input record for CallRecord is built from them.
 	entryParams map[string][]string
 
+	// widgetSeq names runtime-created bridge widgets for event payloads.
+	widgetSeq atomic.Int64
+
 	// Dispatcher: events from Fyne (render.Caller) are queued, never run on
 	// the UI thread (mirrors v2 Callback.Fire), and change-style events
 	// coalesce to the latest value (mirrors v2 Callback.FireCoalesced).
