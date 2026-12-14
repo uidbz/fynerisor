@@ -605,7 +605,7 @@ Exit gate — definition of done for v2 removal:
 | Host integration API churns under the private host | Freeze the interface after P1; version it; `hosttest` is the contract |
 | Browser decoupling breaks tie-browser | Do it in P1 before v2 removal; keep browser tests; migrate tie-browser in the same change |
 | v3 headless is underestimated | Treat P5 as its own project; do not remove `core` until `core3` passes the same module/function tests |
-| v3 language RC changes | Pin `risor/go/v3` and run its canary in CI; keep limits/version pinned |
+| v3 language changes under us | `risor/go/v3` is released (v3.0.0, source-identical to rc.3) and its versioning policy promises additive 3.x releases; still pin it, keep the canary job, and keep `Config.Version`/limits pinned |
 | Classic script pages have no owner | Make the bridge migration path a P2 exit gate and track the burn-down in P4 |
 | Designer cannot edit runtime-created widgets | Explicit placeholder for bridge content; common widgets must become components |
 | Removing v2 deletes shared infrastructure used by v3 | The package split is a P5 task with an import graph test; `guithread`/render/table building blocks are preserved |

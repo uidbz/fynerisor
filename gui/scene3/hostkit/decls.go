@@ -36,7 +36,7 @@ func DocDecls() []risor3.Decl {
 		},
 		risor3.Function{
 			Name: "scene.encode",
-			// The parameter is `any` rather than Doc: risor rc.3's checker
+			// The parameter is `any` rather than Doc: the risor go/v3 checker
 			// recurses forever on the recursive Doc type when it is passed as
 			// a host-function argument. The implementation still requires a
 			// Doc record.

@@ -7,9 +7,13 @@
 - Fyne v2.8.3 (from v2.8.2): draggable scroll-bar gutter, Form validity
   fix, Table header-row keyboard navigation, Markdown line breaks and panic
   fixes, multiline Entry scroll fixes, text/scroll performance.
-- **Risor `go/v3` v3.0.0-rc.3** (new dependency): the language of the scene3
-  page kernel. The classic Risor v2 dependency (v2.2.0) is unchanged — the two
-  are separate modules and coexist in one binary, so a host can run classic and
+- **Risor `go/v3` v3.0.0** (new dependency): the language of the scene3 page
+  kernel, now pinned at the first released v3 rather than a release candidate.
+  v3.0.0 is source-identical to `v3.0.0-rc.3` (only its README changed), so
+  nothing moved underneath; what changed is the promise — within 3.x, risor
+  releases only add to the language and the host API, so a fynerisor pin is safe
+  to bump. The classic Risor v2 dependency (v2.2.0) is unchanged: the two are
+  separate modules and coexist in one binary, so a host can run classic and
   scene3 pages side by side.
 
 ### Added

@@ -15,8 +15,8 @@ This skill provides expert assistance with fynerisor development, including:
 - Event handling and callbacks
 - Modules (HTTP, SQL, OS, Time, Strings, Filepath, IO, JSON, CSV, Exec, Tie)
 
-Current: v0.17.x, Risor v2.2+ (classic pages) and Risor `go/v3` rc.3 (scene3
-pages), Fyne v2.8+, module path `github.com/uidbz/fynerisor`
+Current: v0.18.x, Risor v2.2+ (classic pages) and Risor `go/v3` v3.0.0
+(scene3 pages), Fyne v2.8+, module path `github.com/uidbz/fynerisor`
 (host code imports the `core` and `gui` packages — the root package is docs-only).
 
 ## When to Use This Skill

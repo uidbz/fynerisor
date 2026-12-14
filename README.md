@@ -349,7 +349,7 @@ Start with the path you chose above, then use the reference when you need exact 
 - Go 1.27+
 - Fyne v2.8+
 - Risor v2.2+ for classic widgets and scene sidecars
-- Risor `go/v3` for scene pages (currently pinned to `v3.0.0-rc.3`)
+- Risor `go/v3` v3.0.0+ for scene pages
 
 Both Risor modules are separate dependencies and can coexist in one binary, so a host can run classic and scene3 pages side by side while migrating.
 
