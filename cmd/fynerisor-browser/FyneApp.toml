@@ -1,3 +1,8 @@
+# Not release metadata: this is the fynerisor browser's app metadata. HomeURL is
+# baked in as custom metadata because a mobile app receives no command line
+# (cmd/fynerisor-browser/main.go reads Metadata().Custom["HomeURL"]), and
+# Name/ID/Icon/Version are what `fyne package` stamps on the APK. So Version is
+# set when that app is packaged, not at a fynerisor release - see CLAUDE.md.
 Website = "https://github.com/uidbz/fynerisor"
 
 [Details]

@@ -6,7 +6,7 @@ This file provides context and guidelines for AI assistants working on fynerisor
 
 Fynerisor provides Risor v2 language bindings for the Fyne GUI framework, enabling cross-platform desktop applications written in Risor scripts.
 
-**Current Version:** 0.20.3
+**Current Version:** 0.20.4
 **Language:** Go 1.27+  
 **Dependencies:** Fyne v2.8+, Risor v2.x
 
@@ -129,10 +129,13 @@ so they never need a manual bump. Only these files carry a hardcoded copy:
    - `llms.txt` - `Version:` line
    - `docs/README.md` - `**Current Version**:` line
    - `CLAUDE.md` - `**Current Version:**` line (top of this file)
-3. Update the `Version` in both `FyneApp.toml` packaging files (read by `fyne package`;
-   e.g. sets the APK versionName, so they cannot use Go code):
-   - `cmd/fynerisor/FyneApp.toml`
-   - `cmd/fynerisor-browser/FyneApp.toml`
+3. Do **not** bump `cmd/fynerisor-browser/FyneApp.toml` as part of a release. It is
+   not release metadata: it bakes the `HomeURL` custom metadata that mobile builds
+   need (no command line there) and carries the APK name/ID/icon. Its `Version`
+   only matters when that app is actually packaged - set it then, with
+   `fyne package` or by editing the file for the build. The two other copies this
+   ritual used to list (`cmd/fynerisor`, `cmd/fynerisor-designer`) were deleted:
+   nothing read them, and they drifted two minor releases behind.
 4. Update `CHANGELOG.md` - Add release notes under new version heading
 5. Update examples that use `require()` if major/minor version changed
 
