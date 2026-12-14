@@ -14,6 +14,21 @@
 
 ### Added
 
+- **hostkit bridge pieces.** The plumbing every embedding host re-implemented
+  now lives in `gui/scene3/hostkit`: `Dispatcher` (the goroutine-safe door
+  asynchronous host work answers through — attach/detach, a page that is gone is
+  not touched, a run poisoned at navigation is not an error, other failures
+  reach `Status`, completed deliveries are counted via `Delivered`/`Wait`),
+  `Pump` + `Poller` (the drain loop that turns long-lived host sources into page
+  events, keyed so a host can follow a resource the page started and stopped),
+  and the JSON↔page-value conversions (`JSONValue`, `HostValue`, `Text`, `Int`,
+  `Bool`, `Strings`, `First`, `FieldText`, `FieldInt`).
+- **`HostBase`: desktop surface for pages.** `enableDrops(handler)` /
+  `disableDrops()` deliver window drag-and-drop to a page entry point as
+  `{kind: "dropped", paths: string[]}` (`DroppedEvent`); `openPath(id, path)`
+  hands a local path to the desktop and answers `onJob`; `ProgressEvent(name,
+  event, seq, msg, pct, data)` is the shared shape for host work with several
+  steps, so a page watching several sources reads them one way.
 - **`scene3.Config.StateText` is optional.** An empty state type now means
   `map<any>` instead of failing page open. Typed states remain the recommended
   default (they catch field typos at compile time); the fallback removes the
@@ -93,6 +108,14 @@
   braces; compiled expressions are cached.
 
 ### Changed
+
+- **`hostkit` reads whole numbers in `meta.initial` as `int64`.** Plain
+  `encoding/json` decoding left them as `float64`, which is not the shape a
+  state type that declares `int` expects — so a page whose initial state carries
+  counters or timestamps failed or mis-typed at open. Whole JSON numbers are now
+  canonicalised through `hostkit.JSONValue`; write `42.0` for a field declared
+  `float`. Hosts that parsed `meta.initial` themselves and normalised numbers
+  already had this right; nothing changes for them.
 
 **Behaviour changes that also affect classic (Risor v2) pages.** Both came out
 of driving the renderer from a checked kernel; both are deliberate, and neither

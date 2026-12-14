@@ -187,9 +187,31 @@ The event union, actions, handles, and property bindings are documented in
 ## Host records
 
 `HostBase` is the generic half of the script-visible `host()` record: files,
-JSON/CSV, bounded `execWait`, async `startExec`/`fetch`/`fetchSave`, file/folder
-choosers, and confirmation dialogs. Async work answers as `onJob`,
-`onPicked`, or `onConfirm` using `JobEvent`, `PickedEvent`, and `ConfirmEvent`.
+JSON/CSV/text utilities, bounded `execWait`, async `startExec`/`fetch`/`fetchSave`,
+file/folder/save/color choosers, confirm and message dialogs, clipboard read and
+write, opening a local path with the desktop, and window drop delivery. Async
+work answers as `onJob`, `onPicked` or `onConfirm` using `JobEvent`,
+`PickedEvent` and `ConfirmEvent`; drops arrive as `onDropped` (`DroppedEvent`).
+
+The script-visible methods:
+
+| Group | Methods |
+|---|---|
+| files | `home read write mkdir remove exists copy writeJson` |
+| data | `csvRows jsonGet jsonPath jsonRows` |
+| process | `execWait` (bounded, quick commands) `startExec` (→ `onJob`) |
+| network | `fetch(id, method, url, headers, body)` `fetchSave(id, url, path)` (→ `onJob`; the response body is kept even on error statuses) |
+| dialogs | `pickFolder pickFile saveFile pickColor confirm info showError` (→ `onPicked`/`onConfirm`) |
+| desktop | `copyText readText openPath(id, path)` (→ `onJob`) `enableDrops(handler)` `disableDrops()` |
+| misc | `fmtTime` |
+
+`enableDrops` installs a window-level drop listener, so a host that serves
+several page kinds should route from its own listener instead and only call
+`disableDrops` when the page goes away.
+
+Long-lived host activity (a connection, a supervised process, a queue) publishes
+`ProgressEvent(name, event, seq, msg, pct, data)`; hosts share that vocabulary so
+a page watching several sources reads them one way.
 
 `HostMethods` returns the generic method table. `HostDecl` merges it with host
 methods into one opaque type and an accessor:

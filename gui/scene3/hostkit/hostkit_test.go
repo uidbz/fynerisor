@@ -178,7 +178,7 @@ func TestMetaFromDocument(t *testing.T) {
 		t.Errorf("meta = %+v", meta)
 	}
 	initial, ok := meta.Initial.(map[string]any)
-	if !ok || initial["count"] != float64(3) {
-		t.Errorf("initial = %#v, want count 3", meta.Initial)
+	if !ok || initial["count"] != int64(3) {
+		t.Errorf("initial = %#v, want count int64(3)", meta.Initial)
 	}
 }

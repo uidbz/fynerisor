@@ -369,8 +369,9 @@ everything a host does asynchronously answers as an event.
 | Data | `writeJson`, `csvRows`, `jsonGet`, `jsonPath(text, "a.b.0.c")`, `jsonRows(text, "list", "a,b")` |
 | Process | `execWait(argv)` (quick, bounded), `startExec(id, argv)` → `onJob` |
 | Network | `fetch(id, method, url, headers, body)`, `fetchSave(id, url, path)` → `onJob` |
-| Dialogs | `pickFolder(id, …)`, `pickFile(id, …)` → `onPicked`, `confirm(id, …)` → `onConfirm` |
-| Misc | `copyText(text)`, `readText()`, `fmtTime(secs, layout)` |
+| Dialogs | `pickFolder(id, …)`, `pickFile(id, …)`, `saveFile(id, …)`, `pickColor(id, …)` → `onPicked`, `confirm(id, …)` → `onConfirm`, `info(title, body)`, `showError(title, body)` |
+| Desktop | `copyText(text)`, `readText()`, `openPath(id, path)` → `onJob`, `enableDrops(handler)`, `disableDrops()` |
+| Misc | `fmtTime(secs, layout)` |
 
 `fetch` never blocks a run: it starts the request and dispatches `onJob` with
 `ok` (2xx), `code`, `out` (transport error), and `result` (the response body,
@@ -378,6 +379,16 @@ including error statuses). `jsonPath`/`jsonRows` are the short path for reading
 service answers; `json.stringify(record)` builds a request body, and
 `json.parse(text)` returns `any` for unusual shapes. The `json` library group is
 on for every page; binding the name `json` is a compile error.
+
+A document cannot wire a desktop drop, so a page asks for it:
+`host().enableDrops("onDrop")` installs a window listener whose drops arrive as
+`{kind: "dropped", paths: string[]}`. A desktop window carries one drop
+listener, so a host that serves several page kinds routes from its own listener
+instead and only clears it with `disableDrops`.
+
+Host activity that has no request of its own (a connection, a supervised
+process, a queue) publishes `ProgressEvent(name, event, seq, msg, pct, data)` so
+several sources share one page-visible shape.
 
 ### Adding your own host methods
 
@@ -433,6 +444,17 @@ page open.
 The hostkit guide and package surface are in
 [gui/scene3/hostkit/README.md](../gui/scene3/hostkit/README.md). It also ships
 `hosttest`, the conformance suite a host runs in its own CI.
+
+hostkit owns the plumbing a host otherwise rewrites per integration:
+
+- `Dispatcher` — the goroutine-safe door background answers come back through
+  (`Attach`/`Detach`/`Send`), with a completed-delivery counter for tests and
+  hosts that need a happens-before edge.
+- `Pump` — the drain loop for long-lived sources; each source registers a
+  `Poller` under a key and returns the events queued since the last poll.
+- `JSONValue`/`HostValue` and the value readers — decoded JSON to page values,
+  with whole numbers as `int64` (the shape an `int` state field expects, and why
+  `meta.initial` parses through them rather than plain `encoding/json`).
 
 ### Document marker convention
 

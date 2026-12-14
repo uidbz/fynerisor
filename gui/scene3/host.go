@@ -63,6 +63,15 @@ type HostBase struct {
 	ShowSave    func(win fyne.Window, title, start string, cb func(path string))
 	ShowConfirm func(win fyne.Window, title, body string, cb func(ok bool))
 	ShowColor   func(win fyne.Window, title, start string, cb func(hex string))
+
+	// OpenPath hands a local path to the desktop (file manager, registered
+	// application). Nil means the host cannot open paths; the script then
+	// gets an onJob failure rather than a silent no-op.
+	OpenPath func(path string) error
+
+	// dropHandler is the entry point receiving dropped paths (empty means
+	// drops are off).
+	dropHandler string
 }
 
 // NewHostBase returns a HostBase with the fyne dialog defaults wired.
@@ -136,6 +145,29 @@ func PickedEvent(id, path string) map[string]any {
 // ConfirmEvent answers confirm with the user's answer.
 func ConfirmEvent(id string, ok bool) map[string]any {
 	return map[string]any{"kind": "confirm", "id": id, "ok": ok}
+}
+
+// DroppedEvent carries the paths the user dropped onto the window, in the
+// order the desktop delivered them.
+func DroppedEvent(paths []any) map[string]any {
+	if paths == nil {
+		paths = []any{}
+	}
+	return map[string]any{"kind": "dropped", "paths": paths}
+}
+
+// ProgressEvent reports movement in host-side work that has more than one
+// step: name groups the events of one source (a supervised process, a
+// transfer), event names what happened (started, progress, log, finished),
+// seq orders the events within the source, msg and pct carry a human line and
+// a percentage, and data carries the source's own payload as JSON text.
+//
+// Hosts whose domain work is long-lived publish this vocabulary rather than
+// inventing a per-page shape, so a page that watches several sources reads them
+// the same way.
+func ProgressEvent(name, event string, seq int64, msg string, pct int64, data string) map[string]any {
+	return map[string]any{"kind": "progress", "name": name, "event": event,
+		"seq": seq, "msg": msg, "pct": pct, "data": data}
 }
 
 // ---------- generic implementations ----------
@@ -582,6 +614,78 @@ func (h *HostBase) PickColor(id, title string) {
 	})
 }
 
+// EnableDrops makes the window's drag-and-drop feed the page: a drop is
+// dispatched to handler (onDropped when empty) as a dropped event carrying the
+// local paths. A page cannot wire a drop in its document, so the entry point is
+// named here.
+//
+// A desktop window carries one drop listener. Installing this one replaces
+// whatever the host had; a host that serves several page kinds should route
+// from its own listener instead, and call DisableDrops when the page goes away.
+func (h *HostBase) EnableDrops(handler string) {
+	if handler == "" {
+		handler = "onDropped"
+	}
+	h.dropHandler = handler
+	if h.Window == nil {
+		return
+	}
+	h.Window.SetOnDropped(func(_ fyne.Position, uris []fyne.URI) {
+		go h.send(h.dropKind(), DroppedEvent(dropPaths(uris)))
+	})
+}
+
+// DisableDrops stops feeding drops to the page and leaves the window with no
+// drop listener.
+func (h *HostBase) DisableDrops() {
+	h.dropHandler = ""
+	if h.Window != nil {
+		h.Window.SetOnDropped(nil)
+	}
+}
+
+func (h *HostBase) dropKind() string {
+	if h.dropHandler != "" {
+		return h.dropHandler
+	}
+	return "onDropped"
+}
+
+// dropPaths turns dropped URIs into local paths: a file URI contributes its
+// path, anything else (a URI a desktop hands over for an unknown target) keeps
+// its string form so the page can still show or reject it.
+func dropPaths(uris []fyne.URI) []any {
+	out := make([]any, 0, len(uris))
+	for _, u := range uris {
+		if u == nil {
+			continue
+		}
+		if p := u.Path(); p != "" {
+			out = append(out, p)
+			continue
+		}
+		out = append(out, u.String())
+	}
+	return out
+}
+
+// OpenLocal opens a local path with whatever the desktop uses for it (a folder
+// in the file manager, a file in its registered application). Hosts set
+// OpenPath; the answer is onJob so a failure can be shown on the page.
+func (h *HostBase) OpenLocal(id, path string) {
+	go func() {
+		if h.OpenPath == nil {
+			h.send("onJob", JobEvent(id, false, -1, "openPath: not available in this host", ""))
+			return
+		}
+		if err := h.OpenPath(path); err != nil {
+			h.send("onJob", JobEvent(id, false, -1, err.Error(), ""))
+			return
+		}
+		h.send("onJob", JobEvent(id, true, 0, "", path))
+	}()
+}
+
 // HostMethods returns the generic method table, keyed by the script
 // names. Hosts merge it with their domain methods into one OpaqueType.
 func HostMethods() map[string]risor3.Function {
@@ -653,6 +757,18 @@ func HostMethods() map[string]risor3.Function {
 			}),
 		"copyText": hostMethod("(text: string) => null", func(_ *risor3.Call, a []any) (any, error) {
 			baseOf(a[0]).CopyText(strArg(a, 1))
+			return nil, nil
+		}),
+		"enableDrops": hostMethod("(handler: string) => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).EnableDrops(strArg(a, 1))
+			return nil, nil
+		}),
+		"disableDrops": hostMethod("() => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).DisableDrops()
+			return nil, nil
+		}),
+		"openPath": hostMethod("(id: string, path: string) => null", func(_ *risor3.Call, a []any) (any, error) {
+			baseOf(a[0]).OpenLocal(strArg(a, 1), strArg(a, 2))
 			return nil, nil
 		}),
 		"fetch": hostMethod("(id: string, method: string, url: string, headers: map<any>, body: string) => null",

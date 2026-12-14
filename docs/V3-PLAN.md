@@ -18,6 +18,11 @@ Progress:
 - P1 — host bridge and standardized host integration: **largely complete**.
   - `gui/scene3/hostkit` added: metadata, state defaults, standard
     open/fallback/init/dispose, `DocDecls`, `hosttest`.
+  - the bridge half of hostkit is in as well: `Dispatcher` (goroutine-safe
+    event delivery, page-gone and poisoned-run handling, delivery accounting),
+    `Pump`/`Poller` (draining long-lived host sources into page events) and the
+    JSON↔page-value conversions (`JSONValue` and friends, whole numbers as
+    `int64`, which is what `meta.initial` now parses through).
   - `scene/handlers` has v3 detection, naming and stub generation;
     `fynerisor handlers` uses it.
   - `browser` core no longer imports `gui.Window`; `browser.NativeWindow`
@@ -36,8 +41,11 @@ Progress:
   charts are reachable. Remaining: classic-style v3 pages and the converter.
 - P3 — component/designer and host API parity: **started**. List is now a
   document component (not only a bridge widget), grid rows are supported, and
-  the extra host dialogs/clipboard methods are in. Component promotion and
-  designer coverage continue.
+  the extra host dialogs/clipboard methods are in. Window drops reach a page
+  (`enableDrops`/`disableDrops` + `DroppedEvent`), a page can hand a local path
+  to the desktop (`openPath`), and `ProgressEvent` standardises multi-step host
+  progress. Menus/shortcuts/window-control and `constants` are still open.
+  Component promotion and designer coverage continue.
 - P4 — not started.
 - P5 — deliberately deferred; kept as the clear end goal while existing v2
   apps are migrated.

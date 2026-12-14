@@ -8,10 +8,14 @@
 // The package deliberately does not know where pages come from. A tie store,
 // an HTTP server, a local file or a test fixture all hand the same Request to
 // Open.
+//
+// It also owns the host-side plumbing a bridge repeats: the JSON-to-page-value
+// conversions (JSONValue), the door background work answers through
+// (Dispatcher), and the drain loop for long-lived sources (Pump). A host's own
+// domain capabilities stay in the host as declarations.
 package hostkit
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -48,8 +52,11 @@ type Meta struct {
 	Kernel        string
 	KernelVersion string
 	StateText     string
-	Initial       any
-	WindowSize    string
+	// Initial is the state the first run receives. Whole numbers in
+	// meta.initial are int64, the shape a state type that declares int
+	// expects; see JSONValue.
+	Initial    any
+	WindowSize string
 }
 
 // UsesV3 reports whether the document asks for the scene3 kernel. A missing
@@ -102,8 +109,8 @@ func MetaFromDocument(doc *scenedoc.Document) (Meta, error) {
 			if strings.TrimSpace(value) == "" {
 				continue
 			}
-			var initial any
-			if err := json.Unmarshal([]byte(value), &initial); err != nil {
+			initial, err := JSONValue(value)
+			if err != nil {
 				return m, fmt.Errorf("hostkit: meta.initial: %w", err)
 			}
 			m.Initial = initial
