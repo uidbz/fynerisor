@@ -10,6 +10,8 @@ import (
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/test"
 
+	risor3 "github.com/deepnoodle-ai/risor/go/v3"
+
 	"github.com/uidbz/fynerisor/core"
 	"github.com/uidbz/fynerisor/gui"
 	guiscene "github.com/uidbz/fynerisor/gui/scene"
@@ -151,18 +153,28 @@ func checkSceneFile(path string) int {
 			fmt.Fprintf(os.Stderr, "%s: script: %v\n", path, err)
 			return 1
 		}
-		cb := core.NewContext(
-			core.WithHTTP(), core.WithOS(), core.WithStrings(), core.WithFilepath(),
-			core.WithTime(), core.WithTie(), core.WithIO(),
-			core.WithJSON(), core.WithCSV(), core.WithExec(),
-			// Globals the browser injects for scene runs; compile checks need
-			// their names to exist even though the values are placeholders.
-			core.WithGlobal("page", map[string]any{}),
-			core.WithGlobal("scene", map[string]any{}),
-		)
-		if err := cb.CompileScript(string(src)); err != nil {
-			fmt.Fprintln(os.Stderr, formatScriptError(scriptPath, err))
-			rc = 1
+		if strings.EqualFold(strings.TrimSpace(doc.Meta["kernel"]), "v3") {
+			// A scene3 sidecar is Risor v3 source: the v2 compiler below cannot
+			// read it, and a full v3 compile needs the page's host
+			// declarations, so check its syntax with the v3 parser.
+			if _, err := risor3.Parse(string(src)); err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %v\n", scriptPath, err)
+				rc = 1
+			}
+		} else {
+			cb := core.NewContext(
+				core.WithHTTP(), core.WithOS(), core.WithStrings(), core.WithFilepath(),
+				core.WithTime(), core.WithTie(), core.WithIO(),
+				core.WithJSON(), core.WithCSV(), core.WithExec(),
+				// Globals the browser injects for scene runs; compile checks need
+				// their names to exist even though the values are placeholders.
+				core.WithGlobal("page", map[string]any{}),
+				core.WithGlobal("scene", map[string]any{}),
+			)
+			if err := cb.CompileScript(string(src)); err != nil {
+				fmt.Fprintln(os.Stderr, formatScriptError(scriptPath, err))
+				rc = 1
+			}
 		}
 	}
 	return rc
