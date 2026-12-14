@@ -277,6 +277,14 @@ not something a handler returns.
 | `clicked` | components that only report a click |
 | `shortcut`, `timer`, `page` | host events (scene3) |
 
+`changed` means user input. fyne fires `OnChanged` for programmatic sets as
+well - `Select.SetSelected`, `Check.SetChecked`, `Slider.SetValue` fire even when
+nothing changed - so the render layer keeps its own writes silent: a document's
+initial value and a `{do:"set"}`/setProps write land on the widget without
+calling the handler. Otherwise a document shipping `selected: "all"` or
+`checked: true` would replay its own handler at open, and a handler writing its
+own widget would loop.
+
 The payload shape depends on the kernel:
 
 - **Classic** events are maps with every key present
