@@ -6,6 +6,22 @@
 
 - Nothing yet.
 
+## [0.20.7] - 2026-12-14
+
+### Fixed
+
+- **A log's Copy-all menu is now reachable by an actual mouse.** The box and
+  the menu (v0.20.6) passed every test yet did nothing in a running window: the
+  fyne driver's hit test gives a click to the deepest object answering at that
+  point from a wider set than the tests used, and `widget.List` answers that
+  set everywhere it covers - it implements `fyne.Focusable` - including its
+  empty viewport. Every click below the last line was eaten by the list before
+  the box could see it. The list is now laid out only as tall as its lines, so
+  the space a log's lines do not fill belongs to the box and reaches its menu.
+  Tests now assert the pick with the driver's own hit test - deepest of
+  Tappable/SecondaryTappable/DoubleTappable/Focusable/Mouseable - so a full-height
+  list shadowing the box fails the test.
+
 ## [0.20.6] - 2026-12-14
 
 ### Added
