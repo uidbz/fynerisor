@@ -6,6 +6,21 @@
 
 - Nothing yet.
 
+## [0.20.5] - 2026-12-14
+
+### Fixed
+
+- **A scene page's log could not be copied.** The `log` component built its rows
+  from plain labels, and a plain label inside a virtual list cannot be selected
+  at all: not by dragging, not by right-click, not with Ctrl+C. A page's report -
+  the container output that says why a run failed - could therefore be read off
+  the screen and transcribed, and nothing else. Its rows are selectable labels
+  now, exactly as the classic `widget.Log` has always built them, so fyne's text
+  selection comes with them: drag to select, double tap a word, triple tap the
+  line, right-click for the Copy menu, and Ctrl+C to put the selection on the
+  clipboard. A test drives that path end to end (select, copy, clipboard) because
+  the affordance, not the buffer, is the point of the component.
+
 ## [0.20.4] - 2026-12-14
 
 ### Removed
