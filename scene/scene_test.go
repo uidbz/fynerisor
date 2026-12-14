@@ -189,6 +189,22 @@ func TestValidateSlots(t *testing.T) {
 	}
 }
 
+// A slot is the parent's business: the ordered container that fills a border
+// centre is the usual shape of a control panel, and it is clean.
+func TestValidateSlotOnOrderedChild(t *testing.T) {
+	reg := registry()
+	d := &scene.Document{
+		Root: &scene.Node{ID: "root", Type: "border", Children: []*scene.Node{
+			{ID: "actions", Type: "vbox", Place: scene.Place{Slot: "center"}},
+			{ID: "fields", Type: "form", Place: scene.Place{Slot: "top"}},
+			{ID: "note", Type: "label", Place: scene.Place{Slot: "bottom"}},
+		}},
+	}
+	for _, i := range scene.Validate(d, reg) {
+		t.Errorf("clean document reports %s", i)
+	}
+}
+
 func TestOpsUndoRoundTrip(t *testing.T) {
 	d := sampleDoc()
 	before := mustEncode(t, d)

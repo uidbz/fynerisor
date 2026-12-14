@@ -99,9 +99,9 @@ func Validate(d *Document, schema Schema) []Issue {
 				}
 			}
 		case Ordered:
-			if n.Place.Slot != "" {
-				add(Warning, n.ID, "place", "slot %q is ignored inside an ordered container", n.Place.Slot)
-			}
+			// No rule of its own: a slot is read by the parent's layout, so an
+			// ordered container that is itself a border or split child carries
+			// one legitimately. Slots are the parent-kind rules below.
 		}
 		if spec.MaxChildren > 0 && len(n.Children) > spec.MaxChildren {
 			add(Error, n.ID, path, "component %q allows at most %d children, has %d", n.Type, spec.MaxChildren, len(n.Children))
