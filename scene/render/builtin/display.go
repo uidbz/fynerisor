@@ -310,14 +310,18 @@ func newEntry(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 }
 
 func newCheck(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
+	var live bool
 	c := widget.NewCheck(bc.Str(n, "text", "Check"), func(on bool) {
-		bc.Emit(n.ID, "changed", map[string]any{"value": on})
+		if live {
+			bc.Emit(n.ID, "changed", map[string]any{"value": on})
+		}
 	})
 	c.SetChecked(bc.Bool(n, "checked", false))
+	live = true
 	return newLeaf(c, func(n *scene.Node, f scene.Fields) error {
 		c.Text = bc.Str(n, "text", "Check")
 		if fields(f).has("checked") {
-			c.SetChecked(bc.Bool(n, "checked", false))
+			setQuiet(&live, func() { c.SetChecked(bc.Bool(n, "checked", false)) })
 		}
 		c.Refresh()
 		return nil
@@ -326,11 +330,12 @@ func newCheck(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 
 // setQuiet performs a programmatic value set with fyne's change callback
 // inert. fyne fires OnChanged for host-driven sets too — Select.SetSelected
-// fires even when nothing changes — so a build-time initial value or a
-// setProps action would otherwise replay the document's own `changed`
-// handler at the page (a filter select re-fetching at boot; a handler that
-// writes its own select looping). The `changed` wiring is for user input
-// only.
+// and Check.SetChecked fire even when nothing changes — so a build-time
+// initial value or a setProps action would otherwise replay the document's own
+// `changed` handler at the page (a filter select re-fetching at boot; a
+// checkbox defaulting to on writing its own state before the page's first
+// event; a handler that writes its own select looping). The `changed` wiring is
+// for user input only.
 func setQuiet(live *bool, set func()) {
 	*live = false
 	set()

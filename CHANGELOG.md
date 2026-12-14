@@ -6,6 +6,37 @@
 
 - Nothing yet.
 
+## [0.20.1] - 2026-12-14
+
+### Fixed
+
+- **A checkbox no longer replays its own `changed` handler at open.** fyne
+  fires `OnChanged` for programmatic sets, and the check component was the one
+  input that did not guard against it: a document shipping `checked: true` with
+  `on.changed` wired called that handler while the page was being built, before
+  anyone touched it. Select, radio and slider have guarded this since a filter
+  select started fetching its fleet at boot; the checkbox was simply left out of
+  that change. The initial value still reaches the widget, a setProps write
+  still lands silently, and a tap still routes. For a scene3 page the phantom
+  call was worse than noise: the run it started could overlap the mounting of
+  the page it belongs to.
+
+## [0.20.0] - 2026-12-14
+
+### Added
+
+- **`ScatterChart.AddRotatedEllipse`**, and `addRotatedEllipse(cx, cy, rx, ry,
+  rot, color?, lineWidth?)` on the scene3 widget bridge's chart handles. A
+  confidence ellipse computed from data (Hotelling T2 and friends) is generally
+  rotated, and until now a page had to sample the outline itself with
+  trigonometry because `AddEllipse` was axis-aligned. `AddEllipse` is the
+  rotated case with `rot = 0`, so there is one geometry implementation.
+- **`addSeries` takes an optional marker size.** A fitted line is a series with
+  no markers; `addSeries(x, y, color, width, 0)` says that directly instead of
+  reading `seriesCount()`, adding, then calling `setSeriesMarkerSize(index, 0)`.
+  A supplied size is honoured even as 0 - presence is the signal, since a v3
+  host function receives exactly the arguments the call gave.
+
 ## [0.19.0] - 2026-12-14
 
 ### Added
