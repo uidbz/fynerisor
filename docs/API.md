@@ -130,14 +130,14 @@ with parentheses (`t.SetText(x)`).
 - `ResetZoom()` — Restore the full data domain on both axes.
 - `SetTitle(title)` — Set the chart title.
 - `WriteSVG(size...)` → string — Render the chart to an SVG string; optional width and height.
-- `SetValues(arg1)`
-- `SetData(arg1, arg2)`
-- `SetValue(arg1, arg2)` — Set the value.
-- `SetLabel(arg1, arg2)`
-- `SetColor(arg1)`
-- `SetBarColor(arg1, arg2)`
+- `SetValues(values)` — Replace the bar values, keeping the labels.
+- `SetData(labels, values)` — Replace the labels and the values.
+- `SetValue(index, value)` — Set one bar's value.
+- `SetLabel(index, label)` — Set one bar's label.
+- `SetColor(color)` — Set the base bar color by name or #rrggbb.
+- `SetBarColor(index, color)` — Set one bar's color, overriding the base color.
 - `SetErrorBars(errors)` — Symmetric +/- error whiskers per bar (e.g. regression-coefficient confidence intervals); an empty list clears them.
-- `AddHLine(y, color, lineWidth)` — Horizontal reference line at y spanning the bars (e.g. a T2/Q control limit); returns nothing.
+- `AddHLine(y, color, lineWidth)` — Horizontal reference line at y spanning the bars (e.g. a T2/Q control limit).
 - `RemoveHLines()` — Remove all horizontal reference lines.
 
 ## chart.boxplot

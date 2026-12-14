@@ -209,8 +209,8 @@ declaration; “state” means replaced by v3 state/bindings.
 |---|---|---|
 | Button, Label, Entry, Check, Select, Radio, Slider, Progress, Activity, Hyperlink, Icon, Separator, Markdown, Card, Form/FormItem, Table, Log, Accordion/Item, Tabs/AppTabs, Border, Center, Grid(columns), HBox, VBox, Stack, Padded, Scroll, Split, Free, Image, Rect, Circle, Line, Text | component | keep |
 | hotspot, link, slot, embed | component | keep (slot becomes mountable from the bridge) |
-| Calendar, CheckGroup, DateEntry, FileIcon, data GridWrap, List, Tree, RichText, SelectEntry, TextGrid, ProgressBarInfinite, Toolbar + actions/separators/spacers | missing | bridge first, component where designer value is high |
-| Charts: bar, line, scatter, histogram, boxplot | missing | bridge first; evaluate component data props later |
+| Calendar, CheckGroup, DateEntry, FileIcon, data GridWrap, List, Tree, RichText, SelectEntry, TextGrid, ProgressBarInfinite, Toolbar + actions/separators/spacers | bridge | component where designer value is high |
+| Charts: bar, line, scatter, histogram, boxplot | bridge: constructors plus the series/style/reference-geometry operations (`addSeries`, per-point colours and labels, marker sizes, `addHLine`/`addVLine`/`addEllipse`, bar data and error bars) | chart tap/hover events; evaluate component data props later |
 | PopUp, PopUpMenu | missing | host/bridge (transient UI) |
 | Dialog: info, error, confirm, file open/save, folder, color, form, custom | partial host (confirm, file/folder) | host functions with full parity |
 | Menus / MenuItem / MainMenu | missing | host menu API |

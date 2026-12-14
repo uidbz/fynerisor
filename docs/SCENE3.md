@@ -328,6 +328,45 @@ export const init = (doc: Doc, state: State): Outcome => {
   designer shows a placeholder for script-provided content.
 - Leave it disabled for untrusted pages.
 
+### Charts with more than one series
+
+A constructor draws one series, which is all a static picture needs. An
+analysis page draws what its run computed: a fitted line as a second series,
+class colours, sample labels, a confidence ellipse, a control limit. The chart
+kinds re-export their own operations for that, and both page kernels call the
+same implementation in `gui/chart`.
+
+```risor
+const sc = widget.scatterChart("Scores", "t1", "t2", t1, t2);
+const fit = sc.addSeries(fitX, fitY, "#dc2626", 1.5);        // the y = x line
+const colored = fit.setSeriesPointColors(0, classColors);    // one colour per point
+const named = colored.setSeriesPointLabels(0, sampleNames);  // name the outliers
+const model = named.addEllipse(cx, cy, rx, ry, "#6b7280", 1.0);
+const limit = model.addHLine(threshold);
+const mounted = node("plot").setWidget(limit);
+```
+
+| operation | kinds | notes |
+|---|---|---|
+| `setPoints(x, y)` | scatter, line | replace the primary series |
+| `addSeries(x, y, color?, lineWidth?)` | scatter, line | omitted colour takes the palette, omitted width the default |
+| `clearSeries()`, `seriesCount()` | scatter, line | the primary series always stays |
+| `setSeriesColor(i, color)`, `setSeriesLineWidth(i, w)` | scatter, line | |
+| `setSeriesMarkerSize(i, size)`, `setSeriesMarkerSizes(i, sizes)` | scatter | per-point sizes override the series size |
+| `setSeriesPointColors(i, colors)`, `setSeriesPointLabels(i, labels)` | scatter | one entry per point; an empty colour uses the series colour |
+| `addHLine(y, color?, lineWidth?)`, `addVLine(x, …)`, `addEllipse(cx, cy, rx, ry, …)` | see below | reference geometry; ellipse is scatter only |
+| `setBarValues(values)`, `setBarData(labels, values)`, `setBarColor(i, color)`, `setErrorBars(errors)` | bar | |
+| `addHLine(y, …)`, `removeHLines()` | bar | control limits, kept apart from the bars |
+
+- Colours are the document's vocabulary: a name or `#rrggbb`. An empty or
+  omitted colour means the chart's default.
+- Everything except `seriesCount` returns the chart handle, so one expression
+  draws one picture. The series index `gui/chart` hands back is dropped: read
+  `seriesCount()` before adding if the index matters.
+- Asking the wrong kind for an operation ("`setBarValues` needs a barChart
+  (this widget is a scatterChart)") fails the run with that reason; the page
+  keeps working.
+
 ## Property bindings
 
 A document property containing `${...}` is re-evaluated against the page state

@@ -42,7 +42,7 @@ type widgetHandle struct {
 func (*widgetHandle) OpaqueType() string { return "Widget" }
 
 func widgetHandleMethods() map[string]risor3.Function {
-	return map[string]risor3.Function{
+	m := map[string]risor3.Function{
 		"set": {Type: "(prop: string, value: any) => Widget !", Impl: func(c *risor3.Call, args []any) (any, error) {
 			w := args[0].(*widgetHandle)
 			prop, _ := args[1].(string)
@@ -78,6 +78,13 @@ func widgetHandleMethods() map[string]risor3.Function {
 			return w.addToolbarItem(c, fynewidget.NewToolbarSpacer())
 		}},
 	}
+	// Chart series and geometry: the operations that turn a constructed chart
+	// into the picture a run computed. They are kept in their own file because
+	// they are a surface of their own (see widgetcharts.go).
+	for name, fn := range chartHandleMethods() {
+		m[name] = fn
+	}
+	return m
 }
 
 // widgetFunctions declares the constructors. Names are namespaced under

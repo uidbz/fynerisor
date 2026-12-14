@@ -271,15 +271,9 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if len(xs) != len(ys) {
-				return nil, fmt.Errorf("chart error: x and y values must have same length (got %d x values, %d y values)", len(xs), len(ys))
+			if err := g.SetPoints(ctx, xs, ys); err != nil {
+				return nil, err
 			}
-			guithread.Do(func() {
-				g.series[0].xvals, g.series[0].yvals = xs, ys
-				g.clearHover()
-				g.recomputeDomains()
-				g.refresh()
-			})
 			return object.Nil, nil
 		})
 	lineChartAttrs.Define("AddSeries").
@@ -295,43 +289,24 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if len(xs) != len(ys) {
-				return nil, fmt.Errorf("chart error: x and y values must have same length (got %d x values, %d y values)", len(xs), len(ys))
-			}
-			var idx int
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				sr := &lineSeries{col: paletteColor(len(g.series)), width: 2}
-				if len(args) > 2 {
-					col, cerr := colorArg(args[2])
-					if cerr != nil {
-						err = fmt.Errorf("AddSeries: %w", cerr)
-						return
-					}
-					sr.col = col
+			st := LineStyle{}
+			if len(args) > 2 {
+				col, cerr := colorArg(args[2])
+				if cerr != nil {
+					return nil, fmt.Errorf("AddSeries: %w", cerr)
 				}
-				if len(args) > 3 {
-					f, ferr := object.AsFloat(args[3])
-					if ferr != nil {
-						err = fmt.Errorf("AddSeries: line width must be a number (got %s)", args[3].Type())
-						return
-					}
-					if f < 0 || f > 20 {
-						err = fmt.Errorf("chart error: AddSeries: line width must be in [0, 20] (got %v)", f)
-						return
-					}
-					sr.width = float32(f)
-				}
-				sr.xvals, sr.yvals = xs, ys
-				g.series = append(g.series, sr)
-				idx = len(g.series) - 1
-				g.clearHover()
-				g.recomputeDomains()
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
+				st.Color = col
 			}
-			if err != nil {
-				return nil, err
+			if len(args) > 3 {
+				f, ferr := object.AsFloat(args[3])
+				if ferr != nil {
+					return nil, fmt.Errorf("AddSeries: line width must be a number (got %s)", args[3].Type())
+				}
+				st.Width = float32(f)
+			}
+			idx, aerr := g.AddSeries(ctx, xs, ys, st)
+			if aerr != nil {
+				return nil, aerr
 			}
 			return object.NewInt(int64(idx)), nil
 		})
@@ -344,44 +319,31 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			col, width, err := parseHLineOpts(args[1:])
-			if err != nil {
-				return nil, err
+			col, width, perr := parseHLineOpts(args[1:])
+			if perr != nil {
+				return nil, perr
 			}
-			var idx int
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				x0, x1 := lineXSpan(g)
-				sr := &lineSeries{col: col, width: width}
-				sr.xvals, sr.yvals = []float64{x0, x1}, []float64{yv, yv}
-				g.series = append(g.series, sr)
-				idx = len(g.series) - 1
-				g.recomputeDomains()
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
+			idx, aerr := g.AddHLine(ctx, yv, col, width)
+			if aerr != nil {
+				return nil, aerr
 			}
 			return object.NewInt(int64(idx)), nil
 		})
 	lineChartAttrs.Define("ClearSeries").
 		Doc("Remove all series except the primary one.").
 		Returns("nil").
-		Impl(func(g *LineChart, _ context.Context, _ ...object.Object) (object.Object, error) {
-			guithread.Do(func() {
-				if len(g.series) > 1 {
-					g.series = g.series[:1]
-					g.clearHover()
-					g.recomputeDomains()
-					g.refresh()
-				}
-			})
+		Impl(func(g *LineChart, ctx context.Context, _ ...object.Object) (object.Object, error) {
+			if err := g.ClearSeries(ctx); err != nil {
+				return nil, err
+			}
 			return object.Nil, nil
 		})
 	lineChartAttrs.Define("SeriesCount").
 		Doc("Number of plotted series (>= 1).").
 		Returns("int").
 		Impl(func(g *LineChart, ctx context.Context, _ ...object.Object) (object.Object, error) {
-			var n int
-			if err := guithread.DoAndWaitContext(ctx, func() { n = len(g.series) }); err != nil {
+			n, err := g.SeriesCount(ctx)
+			if err != nil {
 				return nil, err
 			}
 			return object.NewInt(int64(n)), nil
@@ -390,21 +352,15 @@ func init() {
 		Doc("Set one series' color by name or #rrggbb.").
 		Args("index", "color").Returns("nil").
 		Impl(func(g *LineChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			i, err := seriesIndexNum("SetSeriesColor", args[0])
+			if err != nil {
+				return nil, err
+			}
 			col, err := colorArg(args[1])
 			if err != nil {
 				return nil, err
 			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesColor", args[0], len(g.series)); err != nil {
-					return
-				}
-				g.series[i].col = col
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
-			}
-			if err != nil {
+			if err := g.SetSeriesColor(ctx, i, col); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -413,24 +369,15 @@ func init() {
 		Doc("Set one series' stroke width; 0 hides the line.").
 		Args("index", "width").Returns("nil").
 		Impl(func(g *LineChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			i, err := seriesIndexNum("SetSeriesLineWidth", args[0])
+			if err != nil {
+				return nil, err
+			}
 			f, err := object.AsFloat(args[1])
 			if err != nil {
 				return nil, err
 			}
-			if f < 0 || f > 20 {
-				return nil, fmt.Errorf("chart error: line width must be in [0, 20] (got %v)", f)
-			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesLineWidth", args[0], len(g.series)); err != nil {
-					return
-				}
-				g.series[i].width = float32(f)
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
-			}
-			if err != nil {
+			if err := g.SetSeriesLineWidth(ctx, i, float32(f)); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -444,10 +391,9 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			guithread.Do(func() {
-				g.series[0].col = col
-				g.refresh()
-			})
+			if err := g.SetColor(ctx, col); err != nil {
+				return nil, err
+			}
 			return object.Nil, nil
 		})
 	lineChartAttrs.Define("SetLineWidth").
@@ -458,13 +404,9 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if f < 0.5 || f > 20 {
-				return nil, fmt.Errorf("chart error: line width must be in [0.5, 20] (got %v)", f)
+			if err := g.SetLineWidth(ctx, float32(f)); err != nil {
+				return nil, err
 			}
-			guithread.Do(func() {
-				g.series[0].width = float32(f)
-				g.refresh()
-			})
 			return object.Nil, nil
 		})
 }

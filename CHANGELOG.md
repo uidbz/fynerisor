@@ -6,6 +6,39 @@
 
 - Nothing yet.
 
+## [0.19.0] - 2026-12-14
+
+### Added
+
+- **Chart series surface in the scene3 widget bridge.** A bridged chart is no
+  longer limited to the one series its constructor takes. Scatter, line and bar
+  charts now carry the operations that draw what a page's run computed:
+  `setPoints`, `addSeries`, `clearSeries`, `seriesCount`, `setSeriesColor`,
+  `setSeriesLineWidth`; scatter adds `setSeriesMarkerSize`,
+  `setSeriesMarkerSizes`, `setSeriesPointColors`, `setSeriesPointLabels`,
+  `addVLine` and `addEllipse`; bar adds `setBarValues`, `setBarData`,
+  `setBarColor`, `setErrorBars`, `addHLine` and `removeHLines`. Colours are the
+  document's vocabulary (a name or `#rrggbb`), an omitted colour or width means
+  the chart's own default, and every operation but `seriesCount` returns the
+  chart handle so a page writes one expression per picture. Asking the wrong
+  chart kind for an operation fails the run with a reason naming both kinds.
+- **`gui/chart`: an exported series API.** `ScatterChart`, `LineChart` and
+  `BarChart` now expose their series, style and reference-geometry operations
+  as ordinary Go methods: context-first, marshalled onto the GUI thread and
+  waited on, with the same validation and the same messages the script-facing
+  API has always produced.
+
+### Changed
+
+- The classic chart attributes are thin parsers over that exported API instead
+  of carrying their own copies of the behaviour, so the classic kernel and the
+  scene3 bridge drive one implementation.
+- As a consequence, the chart operations that used to queue onto the GUI thread
+  and return immediately (`SetColor`, `SetMarkerSize`, `SetLineWidth`,
+  `ClearSeries` and the bar setters) now complete before the call returns. A
+  script can no longer observe a half-painted chart, and an argument error that
+  used to be swallowed surfaces as an error.
+
 ## [0.18.1] - 2026-12-14
 
 ### Fixed

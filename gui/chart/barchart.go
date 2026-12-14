@@ -321,19 +321,6 @@ func colorArg(o object.Object) (color.Color, error) {
 	return nil, fmt.Errorf("type error: expected a color name or hex string, got %s", o.Type())
 }
 
-// seriesIndexArg validates a series index against the current series count.
-func seriesIndexArg(name string, o object.Object, n int) (int, error) {
-	f, err := object.AsFloat(o)
-	if err != nil {
-		return 0, fmt.Errorf("%s: series index must be a number (got %s)", name, o.Type())
-	}
-	i := int(f)
-	if i < 0 || i >= n {
-		return 0, fmt.Errorf("chart error: %s: series index %d out of range [0, %d)", name, i, n)
-	}
-	return i, nil
-}
-
 func floatSliceArg(o object.Object) ([]float64, error) {
 	list, ok := o.(*object.List)
 	if !ok {
@@ -368,151 +355,94 @@ func stringSliceArg(o object.Object) ([]string, error) {
 func init() {
 	objattrs.Add(barChartAttrs)
 	addInteractive(barChartAttrs)
-	barChartAttrs.Define("SetValues").Args("arg1").
-		Returns("nil").
-		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.
-			Object, error) {
+	barChartAttrs.Define("SetValues").
+		Doc("Replace the bar values, keeping the labels.").Args("values").Returns("nil").
+		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
 			values, err := floatSliceArg(args[0])
 			if err != nil {
 				return nil, err
 			}
-			if len(values) != len(g.labels) {
-
-				return nil, fmt.Errorf("chart error: values length %d does not match labels length %d",
-
-					len(values), len(
-						g.
-							labels))
+			if err := g.SetValues(ctx, values); err != nil {
+				return nil, err
 			}
-			guithread.Do(func() {
-				g.updateData(g.
-					labels, values)
-			})
 			return object.Nil, nil
 		})
-	barChartAttrs.Define("SetData").Args("arg1",
-		"arg2",
-	).Returns("nil").Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
-		labels, err :=
-			stringSliceArg(args[0])
-		if err != nil {
-			return nil, err
-		}
-		values, err := floatSliceArg(args[1])
-		if err != nil {
-			return nil, err
-		}
-		if len(labels) != len(values) {
-			return nil, fmt.Errorf("chart error: labels and values must have same length (got %d labels, %d values)",
-
-				len(labels), len(values))
-		}
-		guithread.Do(func() { g.updateData(labels, values) })
-		return object.Nil, nil
-	})
-	barChartAttrs.Define("SetValue").Doc("Set the value.").Args("arg1",
-
-		"arg2").Returns("nil").Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
-		idx, err := object.AsInt(args[0])
-		if err != nil {
-			return nil, err
-		}
-		v, err :=
-
-			object.AsFloat(args[1])
-		if err !=
-			nil {
-			return nil, err
-		}
-		if idx <
-			0 || idx >= int64(len(g.values)) {
-
-			return nil, fmt.Errorf("chart error: index %d out of range [0, %d)",
-
-				idx, len(g.values))
-		}
-		guithread.Do(func() {
-			g.values[idx] = v
-			g.clearHover()
-			g.recomputeDomains()
-			g.refresh()
-		})
-		return object.
-			Nil, nil
-	})
-	barChartAttrs.Define("SetLabel").Args("arg1",
-		"arg2",
-	).Returns(
-		"nil",
-	).Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
-		idx, err := object.
-			AsInt(args[0])
-		if err != nil {
-			return nil, err
-		}
-		s, err := object.AsString(args[1])
-		if err != nil {
-			return nil,
-				err
-		}
-		if idx < 0 || idx >= int64(
-			len(g.labels)) {
-			return nil, fmt.Errorf("chart error: index %d out of range [0, %d)", idx,
-
-				len(g.labels))
-		}
-		guithread.Do(func() {
-			g.labels[idx] = s
-			g.clearHover()
-			g.refresh()
-		})
-		return object.Nil, nil
-	})
-	barChartAttrs.Define("SetColor").Args("arg1").Returns("nil").Impl(func(g *BarChart,
-
-		ctx context.Context, args ...object.Object) (object.
-		Object, error) {
-		col, err := colorArg(args[0])
-		if err != nil {
-			return nil, err
-		}
-		guithread.Do(func() {
-			g.baseColor = col
-
-			g.
-				refresh()
-		})
-		return object.Nil,
-			nil
-	})
-	barChartAttrs.Define("SetBarColor").Args("arg1",
-		"arg2").Returns("nil").Impl(func(
-		g *BarChart, ctx context.Context, args ...object.
-			Object) (object.Object, error) {
-		idx, err :=
-			object.AsInt(args[0])
-		if err != nil {
-			return nil, err
-		}
-		col, err := colorArg(args[1])
-		if err != nil {
-			return nil, err
-		}
-		if idx < 0 || idx >= int64(len(g.values)) {
-			return nil, fmt.Errorf(
-				"chart error: index %d out of range [0, %d)", idx,
-
-				len(g.values))
-		}
-		guithread.Do(func() {
-			for len(g.colors) <= int(idx) {
-				g.colors = append(g.colors, nil)
+	barChartAttrs.Define("SetData").
+		Doc("Replace the labels and the values.").Args("labels", "values").Returns("nil").
+		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			labels, err := stringSliceArg(args[0])
+			if err != nil {
+				return nil, err
 			}
-			g.colors[idx] = col
-			g.refresh()
+			values, err := floatSliceArg(args[1])
+			if err != nil {
+				return nil, err
+			}
+			if err := g.SetData(ctx, labels, values); err != nil {
+				return nil, err
+			}
+			return object.Nil, nil
 		})
-		return object.Nil, nil
-	})
+	barChartAttrs.Define("SetValue").
+		Doc("Set one bar's value.").Args("index", "value").Returns("nil").
+		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			idx, err := object.AsInt(args[0])
+			if err != nil {
+				return nil, err
+			}
+			v, err := object.AsFloat(args[1])
+			if err != nil {
+				return nil, err
+			}
+			if err := g.SetValue(ctx, int(idx), v); err != nil {
+				return nil, err
+			}
+			return object.Nil, nil
+		})
+	barChartAttrs.Define("SetLabel").
+		Doc("Set one bar's label.").Args("index", "label").Returns("nil").
+		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			idx, err := object.AsInt(args[0])
+			if err != nil {
+				return nil, err
+			}
+			s, err := object.AsString(args[1])
+			if err != nil {
+				return nil, err
+			}
+			if err := g.SetLabel(ctx, int(idx), s); err != nil {
+				return nil, err
+			}
+			return object.Nil, nil
+		})
+	barChartAttrs.Define("SetColor").
+		Doc("Set the base bar color by name or #rrggbb.").Args("color").Returns("nil").
+		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			col, err := colorArg(args[0])
+			if err != nil {
+				return nil, err
+			}
+			if err := g.SetColor(ctx, col); err != nil {
+				return nil, err
+			}
+			return object.Nil, nil
+		})
+	barChartAttrs.Define("SetBarColor").
+		Doc("Set one bar's color, overriding the base color.").Args("index", "color").Returns("nil").
+		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			idx, err := object.AsInt(args[0])
+			if err != nil {
+				return nil, err
+			}
+			col, err := colorArg(args[1])
+			if err != nil {
+				return nil, err
+			}
+			if err := g.SetBarColor(ctx, int(idx), col); err != nil {
+				return nil, err
+			}
+			return object.Nil, nil
+		})
 	barChartAttrs.Define("SetErrorBars").
 		Doc("Symmetric +/- error whiskers per bar (e.g. regression-coefficient confidence intervals); an empty list clears them.").
 		Args("errors").Returns("nil").
@@ -521,53 +451,34 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if len(errs) != 0 && len(errs) != len(g.values) {
-				return nil, fmt.Errorf("chart error: %d error bars for %d bars", len(errs), len(g.values))
+			if err := g.SetErrorBars(ctx, errs); err != nil {
+				return nil, err
 			}
-			for _, e := range errs {
-				if e < 0 {
-					return nil, fmt.Errorf("chart error: error bar sizes must be >= 0 (got %v)", e)
-				}
-			}
-			guithread.Do(func() {
-				g.errBars = errs
-				g.recomputeDomains()
-				g.refresh()
-			})
 			return object.Nil, nil
 		})
 	barChartAttrs.Define("AddHLine").
-		Doc("Horizontal reference line at y spanning the bars (e.g. a T2/Q control limit); returns nothing.").
-		Args("y").OptionalArg("color").OptionalArg("lineWidth").
-		Returns("nil").
+		Doc("Horizontal reference line at y spanning the bars (e.g. a T2/Q control limit).").
+		Args("y").OptionalArg("color").OptionalArg("lineWidth").Returns("nil").
 		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
 			yv, err := object.AsFloat(args[0])
 			if err != nil {
 				return nil, err
 			}
-			// Validate on the calling goroutine: guithread.Do is
-			// asynchronous off the main goroutine, so an error set inside
-			// the closure would be lost (and racy).
-			col, width, err := parseHLineOpts(args[1:])
-			if err != nil {
+			col, width, perr := parseHLineOpts(args[1:])
+			if perr != nil {
+				return nil, perr
+			}
+			if err := g.AddHLine(ctx, yv, col, width); err != nil {
 				return nil, err
 			}
-			guithread.Do(func() {
-				g.hLines = append(g.hLines, hLine{y: yv, col: col, width: width})
-				g.recomputeDomains()
-				g.refresh()
-			})
 			return object.Nil, nil
 		})
 	barChartAttrs.Define("RemoveHLines").
-		Doc("Remove all horizontal reference lines.").
-		Args().Returns("nil").
-		Impl(func(g *BarChart, ctx context.Context, args ...object.Object) (object.Object, error) {
-			guithread.Do(func() {
-				g.hLines = nil
-				g.recomputeDomains()
-				g.refresh()
-			})
+		Doc("Remove all horizontal reference lines.").Args().Returns("nil").
+		Impl(func(g *BarChart, ctx context.Context, _ ...object.Object) (object.Object, error) {
+			if err := g.RemoveHLines(ctx); err != nil {
+				return nil, err
+			}
 			return object.Nil, nil
 		})
 }

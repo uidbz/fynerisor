@@ -270,28 +270,36 @@ func (g *ScatterChart) getAttrUI(name string) (object.Object, bool) {
 	return g.chartCore.getAttr(name)
 }
 
-// scatterSeriesStyle parses the optional trailing (color, lineWidth) args of
-// AddSeries. defCol is the palette default for the new series index.
-func scatterSeriesStyle(name string, args []object.Object, defCol color.Color) (*scatterSeries, error) {
-	sr := &scatterSeries{col: defCol, markerSize: 6}
+// scatterStyleArgs parses the optional trailing (color, lineWidth) args the
+// script-facing series operations accept. The values are applied by the chart's
+// exported series API, which owns the range checks and the defaults.
+func scatterStyleArgs(name string, args []object.Object) (ScatterStyle, error) {
+	st := ScatterStyle{}
 	if len(args) > 0 {
 		col, err := colorArg(args[0])
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
+			return st, fmt.Errorf("%s: %w", name, err)
 		}
-		sr.col = col
+		st.Color = col
 	}
 	if len(args) > 1 {
 		f, err := object.AsFloat(args[1])
 		if err != nil {
-			return nil, fmt.Errorf("%s: line width must be a number (got %s)", name, args[1].Type())
+			return st, fmt.Errorf("%s: line width must be a number (got %s)", name, args[1].Type())
 		}
-		if f < 0 || f > 20 {
-			return nil, fmt.Errorf("chart error: %s: line width must be in [0, 20] (got %v)", name, f)
-		}
-		sr.lineWidth = float32(f)
+		st.LineWidth = float32(f)
 	}
-	return sr, nil
+	return st, nil
+}
+
+// seriesIndexNum parses a series-index argument; the range is checked where the
+// series count is known - on the GUI thread, inside the chart operation.
+func seriesIndexNum(name string, o object.Object) (int, error) {
+	f, err := object.AsFloat(o)
+	if err != nil {
+		return 0, fmt.Errorf("%s: series index must be a number (got %s)", name, o.Type())
+	}
+	return int(f), nil
 }
 
 func init() {
@@ -309,15 +317,9 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if len(xs) != len(ys) {
-				return nil, fmt.Errorf("chart error: x and y values must have same length (got %d x values, %d y values)", len(xs), len(ys))
+			if err := g.SetPoints(ctx, xs, ys); err != nil {
+				return nil, err
 			}
-			guithread.Do(func() {
-				g.series[0].xvals, g.series[0].yvals = xs, ys
-				g.clearHover()
-				g.recomputeDomains()
-				g.refresh()
-			})
 			return object.Nil, nil
 		})
 	scatterChartAttrs.Define("AddSeries").
@@ -333,50 +335,31 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if len(xs) != len(ys) {
-				return nil, fmt.Errorf("chart error: x and y values must have same length (got %d x values, %d y values)", len(xs), len(ys))
+			st, serr := scatterStyleArgs("AddSeries", args[2:])
+			if serr != nil {
+				return nil, serr
 			}
-			var idx int
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				sr, serr := scatterSeriesStyle("AddSeries", args[2:], paletteColor(len(g.series)))
-				if serr != nil {
-					err = serr
-					return
-				}
-				sr.xvals, sr.yvals = xs, ys
-				g.series = append(g.series, sr)
-				idx = len(g.series) - 1
-				g.clearHover()
-				g.recomputeDomains()
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
-			}
-			if err != nil {
-				return nil, err
+			idx, aerr := g.AddSeries(ctx, xs, ys, st)
+			if aerr != nil {
+				return nil, aerr
 			}
 			return object.NewInt(int64(idx)), nil
 		})
 	scatterChartAttrs.Define("ClearSeries").
 		Doc("Remove all series except the primary one.").
 		Returns("nil").
-		Impl(func(g *ScatterChart, _ context.Context, _ ...object.Object) (object.Object, error) {
-			guithread.Do(func() {
-				if len(g.series) > 1 {
-					g.series = g.series[:1]
-					g.clearHover()
-					g.recomputeDomains()
-					g.refresh()
-				}
-			})
+		Impl(func(g *ScatterChart, ctx context.Context, _ ...object.Object) (object.Object, error) {
+			if err := g.ClearSeries(ctx); err != nil {
+				return nil, err
+			}
 			return object.Nil, nil
 		})
 	scatterChartAttrs.Define("SeriesCount").
 		Doc("Number of plotted series (>= 1).").
 		Returns("int").
 		Impl(func(g *ScatterChart, ctx context.Context, _ ...object.Object) (object.Object, error) {
-			var n int
-			if err := guithread.DoAndWaitContext(ctx, func() { n = len(g.series) }); err != nil {
+			n, err := g.SeriesCount(ctx)
+			if err != nil {
 				return nil, err
 			}
 			return object.NewInt(int64(n)), nil
@@ -385,21 +368,15 @@ func init() {
 		Doc("Set one series' color by name or #rrggbb.").
 		Args("index", "color").Returns("nil").
 		Impl(func(g *ScatterChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			i, err := seriesIndexNum("SetSeriesColor", args[0])
+			if err != nil {
+				return nil, err
+			}
 			col, err := colorArg(args[1])
 			if err != nil {
 				return nil, err
 			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesColor", args[0], len(g.series)); err != nil {
-					return
-				}
-				g.series[i].col = col
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
-			}
-			if err != nil {
+			if err := g.SetSeriesColor(ctx, i, col); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -408,24 +385,15 @@ func init() {
 		Doc("Set one series' marker size; 0 hides its markers.").
 		Args("index", "size").Returns("nil").
 		Impl(func(g *ScatterChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			i, err := seriesIndexNum("SetSeriesMarkerSize", args[0])
+			if err != nil {
+				return nil, err
+			}
 			f, err := object.AsFloat(args[1])
 			if err != nil {
 				return nil, err
 			}
-			if f < 0 || f > 30 {
-				return nil, fmt.Errorf("chart error: marker size must be in [0, 30] (got %v)", f)
-			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesMarkerSize", args[0], len(g.series)); err != nil {
-					return
-				}
-				g.series[i].markerSize = float32(f)
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
-			}
-			if err != nil {
+			if err := g.SetSeriesMarkerSize(ctx, i, float32(f)); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -434,24 +402,15 @@ func init() {
 		Doc("Connect one series' points with a line of the given width; 0 disables.").
 		Args("index", "width").Returns("nil").
 		Impl(func(g *ScatterChart, ctx context.Context, args ...object.Object) (object.Object, error) {
+			i, err := seriesIndexNum("SetSeriesLineWidth", args[0])
+			if err != nil {
+				return nil, err
+			}
 			f, err := object.AsFloat(args[1])
 			if err != nil {
 				return nil, err
 			}
-			if f < 0 || f > 20 {
-				return nil, fmt.Errorf("chart error: line width must be in [0, 20] (got %v)", f)
-			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesLineWidth", args[0], len(g.series)); err != nil {
-					return
-				}
-				g.series[i].lineWidth = float32(f)
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
-			}
-			if err != nil {
+			if err := g.SetSeriesLineWidth(ctx, i, float32(f)); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -464,30 +423,15 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesMarkerSizes", args[0], len(g.series)); err != nil {
-					return
-				}
-				if len(sizes) != len(g.series[i].xvals) {
-					err = fmt.Errorf("chart error: SetSeriesMarkerSizes: %d sizes for %d points", len(sizes), len(g.series[i].xvals))
-					return
-				}
-				for _, s := range sizes {
-					if s < 0 || s > 30 {
-						err = fmt.Errorf("chart error: SetSeriesMarkerSizes: sizes must be in [0, 30] (got %v)", s)
-						return
-					}
-				}
-				g.series[i].markerSizes = make([]float32, len(sizes))
-				for k, s := range sizes {
-					g.series[i].markerSizes[k] = float32(s)
-				}
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
+			i, ierr := seriesIndexNum("SetSeriesMarkerSizes", args[0])
+			if ierr != nil {
+				return nil, ierr
 			}
-			if err != nil {
+			fs := make([]float32, len(sizes))
+			for k, v := range sizes {
+				fs[k] = float32(v)
+			}
+			if err := g.SetSeriesMarkerSizes(ctx, i, fs); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -511,21 +455,11 @@ func init() {
 				}
 				cols[k] = c
 			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesPointColors", args[0], len(g.series)); err != nil {
-					return
-				}
-				if len(cols) != len(g.series[i].xvals) {
-					err = fmt.Errorf("chart error: SetSeriesPointColors: %d colors for %d points", len(cols), len(g.series[i].xvals))
-					return
-				}
-				g.series[i].pointCols = cols
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
+			i, ierr := seriesIndexNum("SetSeriesPointColors", args[0])
+			if ierr != nil {
+				return nil, ierr
 			}
-			if err != nil {
+			if err := g.SetSeriesPointColors(ctx, i, cols); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -538,21 +472,11 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				var i int
-				if i, err = seriesIndexArg("SetSeriesPointLabels", args[0], len(g.series)); err != nil {
-					return
-				}
-				if len(labels) != len(g.series[i].xvals) {
-					err = fmt.Errorf("chart error: SetSeriesPointLabels: %d labels for %d points", len(labels), len(g.series[i].xvals))
-					return
-				}
-				g.series[i].pointLabels = labels
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
+			i, ierr := seriesIndexNum("SetSeriesPointLabels", args[0])
+			if ierr != nil {
+				return nil, ierr
 			}
-			if err != nil {
+			if err := g.SetSeriesPointLabels(ctx, i, labels); err != nil {
 				return nil, err
 			}
 			return object.Nil, nil
@@ -569,27 +493,13 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			var idx int
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				x0, x1, _, _ := g.dataExtent()
-				sr, serr := scatterSeriesStyle("AddHLine", args[1:], colorRed)
-				if serr != nil {
-					err = serr
-					return
-				}
-				sr.markerSize = 0
-				if sr.lineWidth == 0 {
-					sr.lineWidth = 1.5
-				}
-				sr.xvals, sr.yvals = []float64{x0, x1}, []float64{yv, yv}
-				g.series = append(g.series, sr)
-				idx = len(g.series) - 1
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
+			st, serr := scatterStyleArgs("AddHLine", args[1:])
+			if serr != nil {
+				return nil, serr
 			}
-			if err != nil {
-				return nil, err
+			idx, aerr := g.AddHLine(ctx, yv, st.Color, st.LineWidth)
+			if aerr != nil {
+				return nil, aerr
 			}
 			return object.NewInt(int64(idx)), nil
 		})
@@ -602,27 +512,13 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			var idx int
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				_, _, y0, y1 := g.dataExtent()
-				sr, serr := scatterSeriesStyle("AddVLine", args[1:], colorRed)
-				if serr != nil {
-					err = serr
-					return
-				}
-				sr.markerSize = 0
-				if sr.lineWidth == 0 {
-					sr.lineWidth = 1.5
-				}
-				sr.xvals, sr.yvals = []float64{xv, xv}, []float64{y0, y1}
-				g.series = append(g.series, sr)
-				idx = len(g.series) - 1
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
+			st, serr := scatterStyleArgs("AddVLine", args[1:])
+			if serr != nil {
+				return nil, serr
 			}
-			if err != nil {
-				return nil, err
+			idx, aerr := g.AddVLine(ctx, xv, st.Color, st.LineWidth)
+			if aerr != nil {
+				return nil, aerr
 			}
 			return object.NewInt(int64(idx)), nil
 		})
@@ -647,30 +543,13 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if rx <= 0 || ry <= 0 {
-				return nil, fmt.Errorf("chart error: AddEllipse: radii must be > 0 (got %v, %v)", rx, ry)
+			st, serr := scatterStyleArgs("AddEllipse", args[4:])
+			if serr != nil {
+				return nil, serr
 			}
-			var idx int
-			if derr := guithread.DoAndWaitContext(ctx, func() {
-				sr, serr := scatterSeriesStyle("AddEllipse", args[4:], paletteColor(len(g.series)))
-				if serr != nil {
-					err = serr
-					return
-				}
-				sr.markerSize = 0
-				if sr.lineWidth == 0 {
-					sr.lineWidth = 1.5
-				}
-				sr.xvals, sr.yvals = ellipsePoints(cx, cy, rx, ry, 64)
-				g.series = append(g.series, sr)
-				idx = len(g.series) - 1
-				g.recomputeDomains()
-				g.refresh()
-			}); derr != nil {
-				return nil, derr
-			}
-			if err != nil {
-				return nil, err
+			idx, aerr := g.AddEllipse(ctx, cx, cy, rx, ry, st.Color, st.LineWidth)
+			if aerr != nil {
+				return nil, aerr
 			}
 			return object.NewInt(int64(idx)), nil
 		})
@@ -683,10 +562,9 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			guithread.Do(func() {
-				g.series[0].col = col
-				g.refresh()
-			})
+			if err := g.SetColor(ctx, col); err != nil {
+				return nil, err
+			}
 			return object.Nil, nil
 		})
 	scatterChartAttrs.Define("SetMarkerSize").
@@ -697,13 +575,9 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if f < 0 || f > 30 {
-				return nil, fmt.Errorf("chart error: marker size must be in [0, 30] (got %v)", f)
+			if err := g.SetMarkerSize(ctx, float32(f)); err != nil {
+				return nil, err
 			}
-			guithread.Do(func() {
-				g.series[0].markerSize = float32(f)
-				g.refresh()
-			})
 			return object.Nil, nil
 		})
 }
