@@ -2,10 +2,12 @@ package builtin
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -108,13 +110,33 @@ func TestLogAppender(t *testing.T) {
 // A log line has to be selectable, or the text can only be read off the screen.
 // The report of a failed container run is the case that matters: the reader
 // needs the error line, not a transcription.
+//
+// What is tested here is the path a real mouse takes, not the widget's methods.
+// The driver hit-tests the canvas and gives the press, the drag, the right
+// click and the shortcut to the deepest object at that point, so a row inside a
+// virtual list only copies if that object is reachable with the pointer.
+// Calling the handlers directly - which is what a first version of this test
+// did - proved the affordance existed and nothing more, and the component still
+// did not work where it mattered.
 func TestLogLinesAreCopyable(t *testing.T) {
 	a := test.NewApp()
 	defer a.Quit()
-	v := render.NewView(dataDoc(), render.Options{Registry: NewRegistry()})
+	doc := &scene.Document{
+		Title: "log copy",
+		Root: &scene.Node{
+			ID: "root", Type: "free",
+			Props: map[string]any{"designW": 800.0, "designH": 400.0, "scale": "none"},
+			Children: []*scene.Node{{
+				ID: "lg", Type: "log",
+				Place: scene.Place{X: 10, Y: 10, W: 600, H: 200},
+				Props: map[string]any{"text": "the quick brown fox\nFit failed: singular matrix"},
+			}},
+		},
+	}
+	v := render.NewView(doc, render.Options{Registry: NewRegistry()})
 	w := test.NewWindow(v)
 	defer w.Close()
-	w.Resize(fyne.NewSize(1000, 700))
+	w.Resize(fyne.NewSize(700, 300))
 
 	obj, ok := v.LiveObject("lg")
 	if !ok {
@@ -124,64 +146,74 @@ func TestLogLinesAreCopyable(t *testing.T) {
 	if !okl {
 		t.Fatalf("lg is %T, want list", obj)
 	}
+	const line = "the quick brown fox"
 
-	// Rows are virtual: walk what the list built.
-	var lines []*widget.Label
-	var handler fyne.CanvasObject
-	var walk func(fyne.CanvasObject)
-	walk = func(o fyne.CanvasObject) {
-		if l, isLabel := o.(*widget.Label); isLabel {
-			lines = append(lines, l)
-		}
-		// The row's answer to a right-click (the Copy menu) and to a shortcut
-		// (Ctrl+C) is one object: fyne's selectable text helper.
-		if _, tapable := o.(fyne.SecondaryTappable); tapable && handler == nil {
-			if _, scutable := o.(fyne.Shortcutable); scutable {
-				handler = o
-			}
-		}
-		if c, isCont := o.(*fyne.Container); isCont {
-			for _, ch := range c.Objects {
-				walk(ch)
-			}
-			return
-		}
-		if w, isWidget := o.(fyne.Widget); isWidget {
-			if r := test.WidgetRenderer(w); r != nil {
-				for _, ch := range r.Objects() {
-					walk(ch)
-				}
-			}
-		}
+	rows := logRows(list)
+	if len(rows) < 2 {
+		t.Fatalf("the log built %d rows, want at least 2", len(rows))
 	}
-	walk(list)
-	if len(lines) == 0 {
-		t.Fatal("the log built no row labels")
-	}
-	for i, l := range lines {
-		if !l.Selectable {
+	for i, r := range rows {
+		if !r.Selectable {
 			t.Errorf("log row %d is not selectable: its text cannot be selected or copied", i)
 		}
 	}
-	if handler == nil {
-		t.Error("no log row handles both a secondary tap (the Copy menu) and a shortcut (Ctrl+C)")
+
+	// Click and drag across the start of a line.
+	first := rows[0]
+	point := logPoint(first, 3)
+	target := logDeepest(w, point, func(o fyne.CanvasObject) bool {
+		_, isMouseable := o.(desktop.Mouseable)
+		return isMouseable
+	})
+	if target == nil {
+		t.Fatalf("nothing under the mouse at %v answers a press, so a log line cannot be selected", point)
+	}
+	logPressDragRelease(target, point, 90)
+	if got := first.SelectedText(); got == "" || !strings.HasPrefix(line, got) {
+		t.Errorf("dragging over a line selected %q, want the start of %q", got, line)
 	}
 
-	// Triple tap selects the whole line, Ctrl+C puts it on the clipboard.
-	test.DoubleTap(handler.(fyne.DoubleTappable))
-	test.Tap(handler.(fyne.Tappable))
-	if lines[0].SelectedText() != "line1" {
-		t.Fatalf("triple tap selected %q, want the whole line", lines[0].SelectedText())
+	// Double tap picks out the word under the pointer.
+	word := logPoint(first, 40)
+	target = logDeepest(w, word, func(o fyne.CanvasObject) bool {
+		_, isDouble := o.(fyne.DoubleTappable)
+		return isDouble
+	})
+	if target == nil {
+		t.Fatalf("nothing under the mouse at %v answers a double tap", word)
 	}
-	handler.(fyne.Shortcutable).TypedShortcut(&fyne.ShortcutCopy{})
-	if got := a.Clipboard().Content(); got != "line1" {
-		t.Errorf("Ctrl+C put %q on the clipboard, want line1", got)
+	logDoubleTap(target, word)
+	if got := first.SelectedText(); got == "" || strings.Contains(got, " ") || !strings.Contains(line, got) {
+		t.Errorf("double tap selected %q, want one word out of %q", got, line)
 	}
 
-	// Right-click offers the same thing as a menu. fyne shows the menu inside an
-	// internal overlay container, so look for the menu below what was added.
+	// One more click on that line takes the whole line.
+	logPress(target, word)
+	if got := first.SelectedText(); got != line {
+		t.Errorf("triple tap selected %q, want the whole line", got)
+	}
+
+	// Ctrl+C, the way the driver sends it: to whatever the canvas has focused.
+	focused, okc := w.Canvas().Focused().(fyne.Shortcutable)
+	if !okc {
+		t.Fatalf("after selecting, the focused object is %v: Ctrl+C reaches nothing", w.Canvas().Focused())
+	}
+	focused.TypedShortcut(&fyne.ShortcutCopy{})
+	if got := a.Clipboard().Content(); got != line {
+		t.Errorf("Ctrl+C put %q on the clipboard, want %q", got, line)
+	}
+
+	// Right-click offers the same thing as a menu, on any line.
+	second := logPoint(rows[1], 5)
+	target = logDeepest(w, second, func(o fyne.CanvasObject) bool {
+		_, isSecondary := o.(fyne.SecondaryTappable)
+		return isSecondary
+	})
+	if target == nil {
+		t.Fatalf("nothing under the mouse at %v opens a menu", second)
+	}
 	before := len(w.Canvas().Overlays().List())
-	test.TapSecondary(handler.(fyne.SecondaryTappable))
+	logSecondary(target, second)
 	menus := 0
 	for _, o := range w.Canvas().Overlays().List()[before:] {
 		if containsMenu(o) {
@@ -191,6 +223,122 @@ func TestLogLinesAreCopyable(t *testing.T) {
 	if menus == 0 {
 		t.Error("right-click on a log line opens no menu")
 	}
+}
+
+// logRows returns the labels a virtual list has built for its rows.
+func logRows(list *widget.List) []*widget.Label {
+	var out []*widget.Label
+	logWalk(list, func(o fyne.CanvasObject) {
+		if l, isLabel := o.(*widget.Label); isLabel {
+			out = append(out, l)
+		}
+	})
+	return out
+}
+
+// logWalk visits every object the painter would draw, in tree order.
+func logWalk(obj fyne.CanvasObject, visit func(fyne.CanvasObject)) {
+	visit(obj)
+	if c, isCont := obj.(*fyne.Container); isCont {
+		for _, ch := range c.Objects {
+			logWalk(ch, visit)
+		}
+		return
+	}
+	if wid, isWidget := obj.(fyne.Widget); isWidget {
+		if r := test.WidgetRenderer(wid); r != nil {
+			for _, ch := range r.Objects() {
+				logWalk(ch, visit)
+			}
+		}
+	}
+}
+
+// logPoint is where the mouse sits x pixels into a row of text.
+func logPoint(row *widget.Label, x float32) fyne.Position {
+	abs := fyne.CurrentApp().Driver().AbsolutePositionForObject(row)
+	return abs.Add(fyne.NewPos(x, row.Size().Height/2))
+}
+
+// logDeepest returns the innermost object covering the point that matches, which
+// is the object a driver would hand the event: the deepest hit wins.
+func logDeepest(w fyne.Window, abs fyne.Position, match func(fyne.CanvasObject) bool) fyne.CanvasObject {
+	var chain []fyne.CanvasObject
+	drv := fyne.CurrentApp().Driver()
+	var rec func(fyne.CanvasObject)
+	rec = func(o fyne.CanvasObject) {
+		pos := drv.AbsolutePositionForObject(o)
+		size := o.Size()
+		if abs.X < pos.X || abs.X > pos.X+size.Width || abs.Y < pos.Y || abs.Y > pos.Y+size.Height {
+			return
+		}
+		chain = append(chain, o)
+		if c, isCont := o.(*fyne.Container); isCont {
+			for _, ch := range c.Objects {
+				rec(ch)
+			}
+			return
+		}
+		if wid, isWidget := o.(fyne.Widget); isWidget {
+			if r := test.WidgetRenderer(wid); r != nil {
+				for _, ch := range r.Objects() {
+					rec(ch)
+				}
+			}
+		}
+	}
+	rec(w.Content())
+	for i := len(chain) - 1; i >= 0; i-- {
+		if match(chain[i]) {
+			return chain[i]
+		}
+	}
+	return nil
+}
+
+// logPressDragRelease presses at abs, drags dx to the right, and releases. The
+// driver gives an object the pointer in its own coordinates.
+func logPressDragRelease(obj fyne.CanvasObject, abs fyne.Position, dx float32) {
+	rel := abs.Subtract(fyne.CurrentApp().Driver().AbsolutePositionForObject(obj))
+	down := &desktop.MouseEvent{Button: desktop.MouseButtonPrimary}
+	down.Position, down.AbsolutePosition = rel, abs
+	obj.(desktop.Mouseable).MouseDown(down)
+
+	if drag, isDrag := obj.(fyne.Draggable); isDrag {
+		ev := &fyne.DragEvent{Dragged: fyne.NewDelta(dx, 0)}
+		ev.Position = rel.Add(fyne.NewPos(dx, 0))
+		ev.AbsolutePosition = abs.Add(fyne.NewPos(dx, 0))
+		drag.Dragged(ev)
+		drag.DragEnd()
+	}
+
+	up := &desktop.MouseEvent{Button: desktop.MouseButtonPrimary}
+	up.Position, up.AbsolutePosition = rel.Add(fyne.NewPos(dx, 0)), abs.Add(fyne.NewPos(dx, 0))
+	obj.(desktop.Mouseable).MouseUp(up)
+}
+
+// logDoubleTap is two clicks fast enough to be one gesture: the driver sends a
+// DoubleTapped and then the Tapped that follows it.
+func logDoubleTap(obj fyne.CanvasObject, abs fyne.Position) {
+	rel := abs.Subtract(fyne.CurrentApp().Driver().AbsolutePositionForObject(obj))
+	ev := &fyne.PointEvent{Position: rel, AbsolutePosition: abs}
+	obj.(fyne.DoubleTappable).DoubleTapped(ev)
+	obj.(fyne.Tappable).Tapped(ev)
+}
+
+// logPress is the third click of a triple tap.
+func logPress(obj fyne.CanvasObject, abs fyne.Position) {
+	rel := abs.Subtract(fyne.CurrentApp().Driver().AbsolutePositionForObject(obj))
+	ev := &desktop.MouseEvent{Button: desktop.MouseButtonPrimary}
+	ev.Position, ev.AbsolutePosition = rel, abs
+	obj.(desktop.Mouseable).MouseDown(ev)
+	obj.(desktop.Mouseable).MouseUp(ev)
+}
+
+// logSecondary is the right click.
+func logSecondary(obj fyne.CanvasObject, abs fyne.Position) {
+	rel := abs.Subtract(fyne.CurrentApp().Driver().AbsolutePositionForObject(obj))
+	obj.(fyne.SecondaryTappable).TappedSecondary(&fyne.PointEvent{Position: rel, AbsolutePosition: abs})
 }
 
 // containsMenu reports whether obj is a popup menu or holds one. The popup is a
