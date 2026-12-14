@@ -6,6 +6,51 @@
 
 - Nothing yet.
 
+## [0.20.3] - 2026-12-14
+
+### Fixed
+
+- **An ordinary control panel was reported as a document problem.** Putting a
+  `vbox`, `form` or `hbox` in a `border` slot - the shape a form panel or a
+  control column takes - printed `slot "top" is ignored inside an ordered
+  container` from the validator, on every check of a correct page.
+  The rule had been written against the node's own kind, but a slot is read by
+  the *parent's* layout: the parent-kind rules already covered every case where
+  a slot is meaningless (inside a free, ordered, or tab container) and every
+  case where one is required or wrong (a `border`, split, scroll or card child).
+  The extra check only mislabelled correct documents, which matters now because
+  the sizing contract for a row of inputs is a `border` whose centre is an entry
+  or a box.
+- **`fynerisor check` failed on a scene3 page.** A document's sidecar was always
+  compiled with the classic (Risor v2) front end, so a page whose script is v3
+  source reported a parse error on perfectly good v3 syntax - a type alias was
+  enough. A document with `meta.kernel: v3` is now parsed with the v3 parser,
+  which is what the check can do without the host declarations a full v3 compile
+  needs; a real syntax error in a v3 sidecar still exits 1.
+
+### Added
+
+- **`scene3.SetChooserDelayedFocus(enabled)`** lets an embedding host turn the
+  file picker's post-paint focus retries off for the whole of its own test
+  suite. Hosts that drive a page through `pickFolder`/`pickFile` leave a chooser
+  open on the test window, and those retries' 40ms and 250ms timers then walk
+  the same widget tree the test is driving - fyne's software test driver has no
+  paint cycle to wait for and runs their queued work on the timer's goroutine,
+  so the race detector reports a focus race between the timer and the test's
+  next tap. The scene3 chooser tests have used this switch internally since
+  v0.20.2; it was unreachable from outside the package. Production hosts change
+  nothing: the retries stay on, and a real fyne driver queues them onto the GUI
+  goroutine. The save chooser also honours the setting now - it was the one
+  chooser path that always armed the timers.
+
+### Documentation
+
+- `docs/SCENES.md` states the sizing contract of the ordered containers: an
+  `hbox` keeps every child at its own minimum width, a `vbox` stretches them
+  across the axis, and a `grid` splits the width evenly between its columns - so
+  the child that must fill a row belongs in a `border` centre, and a set of
+  same-rank buttons belongs in a `grid`.
+
 ## [0.20.2] - 2026-12-14
 
 ### Fixed
