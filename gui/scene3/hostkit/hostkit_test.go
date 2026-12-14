@@ -119,8 +119,10 @@ func TestOpenFallsBackToDataOnly(t *testing.T) {
 		t.Fatalf("fallback = %v/%v, want DataOnly with diagnostic", lp.DataOnly, lp.Diagnostic)
 	}
 	waitInit(t, lp)
-	if len(status) == 0 || !strings.Contains(status[0], "page script") {
-		t.Fatalf("status = %v, want a page-script diagnostic", status)
+	// One status line, not two: the fallback path must not report the same
+	// failure once with its own prefix and once raw.
+	if len(status) != 1 || !strings.Contains(status[0], "page script") {
+		t.Fatalf("status = %v, want exactly one page-script diagnostic", status)
 	}
 	obj, ok := lp.View.LiveObject("title")
 	if !ok || obj.(*widget.Label).Text != "(unset)" {

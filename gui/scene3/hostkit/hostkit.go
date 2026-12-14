@@ -271,8 +271,9 @@ func Open(req Request, mount func(*scene3.Page)) (*LivePage, error) {
 
 	page, initDone, openErr := scene3.Open(req.Document, script, cfg, req.Attach, mount)
 	if openErr != nil {
-		req.Config.status()("page script: " + oneLine(openErr))
-		return openDataOnly(req, meta, mount, openErr)
+		// openDataOnly reports the reason once, with this wording: a failed
+		// compile is the common case and the page still opens data-only.
+		return openDataOnly(req, meta, mount, fmt.Errorf("page script: %w", openErr))
 	}
 	return &LivePage{
 		Page:     page,

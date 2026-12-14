@@ -6,6 +6,16 @@
 
 - Nothing yet.
 
+## [0.18.1] - 2026-12-14
+
+### Fixed
+
+- **`hostkit.Open` reported a rejected sidecar twice** — once with its own
+  "page script:" prefix and once raw, because the data-only fallback repeated a
+  status the caller had already sent. A host status line now carries the
+  fallback reason exactly once (the `Diagnostic` still carries the unwrapped
+  error).
+
 ## [0.18.0] - 2026-12-14
 
 ### Dependencies
