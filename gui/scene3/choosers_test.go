@@ -25,9 +25,8 @@ import (
 // is driving and the race detector reports it. See chooserDelayedFocus.
 func quietChooser(t *testing.T) {
 	t.Helper()
-	on := chooserDelayedFocus
-	chooserDelayedFocus = false
-	t.Cleanup(func() { chooserDelayedFocus = on })
+	SetChooserDelayedFocus(false)
+	t.Cleanup(func() { SetChooserDelayedFocus(true) })
 }
 
 func TestFolderChooserOpensOverlay(t *testing.T) {

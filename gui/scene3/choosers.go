@@ -3,6 +3,7 @@ package scene3
 import (
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"fyne.io/fyne/v2"
 
@@ -58,6 +59,7 @@ func SaveFileChooser(win fyne.Window, title, start string, cb func(path string))
 		dir = strings.TrimRight(dir, `/\`)
 	}
 	d := kdefilepicker.NewSaveDialog(dir, name)
+	d.SetDelayedFocus(chooserDelayedFocus.Load())
 	if title != "" {
 		d.SetTitle(title)
 	}
@@ -79,8 +81,18 @@ func SaveFileChooser(win fyne.Window, title, start string, cb func(path string))
 // queued GUI work on the calling goroutine instead of one GUI goroutine, so the
 // retry's timer walks the same widget tree the test is driving — the race
 // detector reports the chooser tests against it. They turn it off; nothing else
-// does, and the picker behaves normally in every real page.
-var chooserDelayedFocus = true
+// does, and the picker behaves normally in every real page. Host suites that
+// drive pages through these choosers use SetChooserDelayedFocus.
+var chooserDelayedFocus atomic.Bool
+
+func init() { chooserDelayedFocus.Store(true) }
+
+// SetChooserDelayedFocus turns the picker's post-paint focus retries on or off
+// for every chooser this package opens. They are on. An embedding host's test
+// suite turns them off, for the reason above: its test window has no paint
+// cycle, and the retries' timers would touch the widget tree the test is
+// driving. Real hosts leave this alone.
+func SetChooserDelayedFocus(enabled bool) { chooserDelayedFocus.Store(enabled) }
 
 func newChooser(mode kdefilepicker.Mode, start, title string, cb func(path string)) *kdefilepicker.Dialog {
 	var d *kdefilepicker.Dialog
@@ -90,7 +102,7 @@ func newChooser(mode kdefilepicker.Mode, start, title string, cb func(path strin
 	default:
 		d = kdefilepicker.NewOpenDialog(start)
 	}
-	d.SetDelayedFocus(chooserDelayedFocus)
+	d.SetDelayedFocus(chooserDelayedFocus.Load())
 	if title != "" {
 		// Only a field until the overlay exists; safe off-thread.
 		d.SetTitle(title)
