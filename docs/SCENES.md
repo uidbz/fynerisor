@@ -232,9 +232,13 @@ Useful details:
   actions; entering or leaving a shape emits hover events.
 - **`log`** lines are selectable text: drag to select, double tap a word, triple
   tap the whole line, right-click for the Copy menu, and Ctrl+C once something is
-  selected. A page's report is meant to be copied out, not transcribed - which is
-  the difference a virtual list makes, since a plain label row in a list cannot
-  be selected at all.
+  selected. Each line is its own row, so a drag selects within one line only.
+  Right-clicking anywhere in the box that the lines do not claim - below the last
+  line, in the gaps, on the scrollbar - opens a menu with **Copy all**, which
+  puts the whole buffered report on the clipboard; it also carries the current
+  selection when there is one. A page's report is meant to be copied out, not
+  transcribed - which is the difference a virtual list makes, since a plain label
+  row in a list cannot be selected at all.
 
 ## Events and actions
 

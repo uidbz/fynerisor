@@ -513,7 +513,9 @@ func (l *tableLive) SetCell(row, col int, value string) bool {
 // bounded line buffer), so a scene log matches script-built logs.
 type logLive struct {
 	bc    *render.BuildContext
+	box   *logBox
 	list  *widget.List
+	rows  []*widget.Label // the row labels the list has built: the copy menu asks them what is selected
 	lines []string
 	max   int
 }
@@ -522,27 +524,86 @@ func newLog(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	l := &logLive{bc: bc, max: logMaxLines(bc, n)}
 	l.list = widget.NewList(
 		func() int { return len(l.lines) },
-		logLineTemplate,
+		l.newLine,
 		func(id widget.ListItemID, obj fyne.CanvasObject) {
 			if id < len(l.lines) {
 				obj.(*widget.Label).SetText(l.lines[id])
 			}
 		},
 	)
+	l.box = newLogBox(l)
 	l.setLines(bc.Str(n, "text", ""))
 	return l, nil
 }
 
-// logLineTemplate builds one line of a log. It is a selectable label, which is
-// what makes the text copyable: drag to select, double tap a word, triple tap
-// the line, right-click for the Copy menu, and Ctrl+C once something is
-// selected. A plain label in a virtual list cannot be selected at all, so a
-// page's report - a container's error output, say - could only be read off the
-// screen. The classic widget.Log builds its rows the same way.
-func logLineTemplate() fyne.CanvasObject {
+// newLine builds one row of a log. It is a selectable label, which is what
+// makes the text copyable: drag to select, double tap a word, triple tap the
+// line, right-click for the Copy menu, and Ctrl+C once something is selected.
+// A plain label in a virtual list cannot be selected at all, so a page's
+// report - a container's error output, say - could only be read off the screen.
+// The classic widget.Log builds its rows the same way.
+//
+// The rows are kept because the box's menu has to say what is selected: fyne
+// gives no handle on a virtual list's rows, and it hands out a small pool of
+// labels that it reuses as the log scrolls.
+func (l *logLive) newLine() fyne.CanvasObject {
 	line := widget.NewLabel("")
 	line.Selectable = true
+	l.rows = append(l.rows, line)
 	return line
+}
+
+// logBox is the surface a log is mounted as. Its list paints the lines, but the
+// list only answers events where a line is: below the last line, in the gaps
+// between rows and on the padding there is nothing for a right click to land
+// on, and a reader who cannot find the one line they want has no way to get the
+// report out at all. The box takes those clicks and offers the menu: copy what
+// is selected, and copy the whole buffer.
+type logBox struct {
+	widget.BaseWidget
+	log *logLive
+}
+
+func newLogBox(l *logLive) *logBox {
+	b := &logBox{log: l}
+	b.ExtendBaseWidget(b)
+	return b
+}
+
+func (b *logBox) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(b.log.list)
+}
+
+// TappedSecondary is a right click anywhere in the box that a line does not
+// claim. A right click on a line is answered by the line itself, with fyne's
+// Copy; this is the same menu plus the item a single line can never offer.
+func (b *logBox) TappedSecondary(ev *fyne.PointEvent) {
+	app := fyne.CurrentApp()
+	c := app.Driver().CanvasForObject(b)
+	if c == nil {
+		return
+	}
+
+	items := []*fyne.MenuItem{}
+	if sel, ok := b.selection(); ok {
+		items = append(items, fyne.NewMenuItem("Copy", func() {
+			app.Clipboard().SetContent(sel)
+		}))
+	}
+	items = append(items, fyne.NewMenuItem("Copy all", func() {
+		app.Clipboard().SetContent(strings.Join(b.log.lines, "\n"))
+	}))
+	widget.ShowPopUpMenuAtPosition(fyne.NewMenu("", items...), c, ev.AbsolutePosition)
+}
+
+// selection returns the text selected in this log, if any.
+func (b *logBox) selection() (string, bool) {
+	for _, row := range b.log.rows {
+		if text := row.SelectedText(); text != "" {
+			return text, true
+		}
+	}
+	return "", false
 }
 
 // logMaxLines reads maxLines clamped to the spec range (10..100000).
@@ -550,7 +611,7 @@ func logMaxLines(bc *render.BuildContext, n *scene.Node) int {
 	return min(max(int(bc.Num(n, "maxLines", 1000)), 10), 100000)
 }
 
-func (l *logLive) Object() fyne.CanvasObject { return l.list }
+func (l *logLive) Object() fyne.CanvasObject { return l.box }
 
 func (l *logLive) Update(n *scene.Node, changed scene.Fields) error {
 	l.max = logMaxLines(l.bc, n)

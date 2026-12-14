@@ -397,7 +397,7 @@ func Specs() []scene.ComponentSpec {
 		},
 		{
 			Type: "log", Title: "Log", Category: "Data", Icon: "file",
-			Doc: "A scrolling text log; the page script appends lines (node.Append). Lines are selectable so their text can be copied.", Kind: scene.Leaf,
+			Doc: "A scrolling text log; the page script appends lines (node.Append). Lines are selectable, and right-clicking the box copies the line or the whole report.", Kind: scene.Leaf,
 			DefaultPlace: defaultPlace(560, 240),
 			Props: []scene.PropSpec{
 				p("text", "Initial text", "Content", scene.PropText, ""),
