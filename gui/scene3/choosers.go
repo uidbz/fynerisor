@@ -70,6 +70,18 @@ func SaveFileChooser(win fyne.Window, title, start string, cb func(path string))
 	guithread.Do(func() { d.ShowOverlay(win) })
 }
 
+// chooserDelayedFocus keeps the file picker's post-paint focus retries on,
+// which is what a real host wants: fyne caches renderers during a paint, so a
+// widget shown a moment ago is missing from the cache the focus manager walks,
+// and the retry focuses it once the content is on screen.
+//
+// fyne's software test driver has no paint cycle to wait for, and it runs
+// queued GUI work on the calling goroutine instead of one GUI goroutine, so the
+// retry's timer walks the same widget tree the test is driving — the race
+// detector reports the chooser tests against it. They turn it off; nothing else
+// does, and the picker behaves normally in every real page.
+var chooserDelayedFocus = true
+
 func newChooser(mode kdefilepicker.Mode, start, title string, cb func(path string)) *kdefilepicker.Dialog {
 	var d *kdefilepicker.Dialog
 	switch mode {
@@ -78,6 +90,7 @@ func newChooser(mode kdefilepicker.Mode, start, title string, cb func(path strin
 	default:
 		d = kdefilepicker.NewOpenDialog(start)
 	}
+	d.SetDelayedFocus(chooserDelayedFocus)
 	if title != "" {
 		// Only a field until the overlay exists; safe off-thread.
 		d.SetTitle(title)

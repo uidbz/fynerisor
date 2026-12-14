@@ -11,7 +11,7 @@ require (
 	github.com/lib/pq v1.10.9
 	github.com/mattn/go-sqlite3 v1.14.24
 	github.com/microsoft/go-mssqldb v1.8.0
-	github.com/uidbz/fyne-addons v0.1.4-0.20261113121242-20d000e59ca6
+	github.com/uidbz/fyne-addons v0.1.4-0.20261214123710-d33c854bffde
 	github.com/uidbz/tie v0.8.5
 	github.com/xo/dburl v0.24.2
 	github.com/xuri/excelize/v2 v2.10.1

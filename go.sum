@@ -241,6 +241,12 @@ github.com/uidbz/conf v1.1.6-0.20260830150407-08bf80e17ef6 h1:GTI/4+CFJJDcBplnIY
 github.com/uidbz/conf v1.1.6-0.20260830150407-08bf80e17ef6/go.mod h1:XIwt3LLWCVqucBqkfBSAvr6Qs52z8VS+NXGRcdr6FQ8=
 github.com/uidbz/fyne-addons v0.1.4-0.20261113121242-20d000e59ca6 h1:KwnWEg0ynXWuto+UKhGBx57K8zB1XVYaLuyH9EJVIok=
 github.com/uidbz/fyne-addons v0.1.4-0.20261113121242-20d000e59ca6/go.mod h1:NFAbNx+5hhA0s15jmCja9Qbp8aay1JuKk0si3ipU+18=
+github.com/uidbz/fyne-addons v0.1.4-0.20261214121253-ae21e25cd4a7 h1:SKTHo5V6p/bqOPzieBRxL8sSG+eXRuXPaz39Q3Zja10=
+github.com/uidbz/fyne-addons v0.1.4-0.20261214121253-ae21e25cd4a7/go.mod h1:NFAbNx+5hhA0s15jmCja9Qbp8aay1JuKk0si3ipU+18=
+github.com/uidbz/fyne-addons v0.1.4-0.20261214122638-4577b82c8fe7 h1:JH1tIN06rWEuZ3Qk6vFpt6Dd536mZO2rK3pyIV0msjk=
+github.com/uidbz/fyne-addons v0.1.4-0.20261214122638-4577b82c8fe7/go.mod h1:NFAbNx+5hhA0s15jmCja9Qbp8aay1JuKk0si3ipU+18=
+github.com/uidbz/fyne-addons v0.1.4-0.20261214123710-d33c854bffde h1:omO1Lt2UMNY/xc6xxv2KyfrslAKZPoD/oTGXx26hZfY=
+github.com/uidbz/fyne-addons v0.1.4-0.20261214123710-d33c854bffde/go.mod h1:NFAbNx+5hhA0s15jmCja9Qbp8aay1JuKk0si3ipU+18=
 github.com/uidbz/tie v0.8.5 h1:0NpmjM/CBR+KxKU7GoOrLycOdIsIbbKYBlwWUT6BtXA=
 github.com/uidbz/tie v0.8.5/go.mod h1:pdnrf7iY0sX3FNxUPvMe9yxs7m3OzBmHUBGxUX97CQA=
 github.com/ulikunitz/xz v0.5.8/go.mod h1:nbz6k7qbPmH4IRqmfOplQw/tblSgqTqBwxkY0oWt/14=

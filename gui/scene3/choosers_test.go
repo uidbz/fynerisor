@@ -17,7 +17,21 @@ import (
 // The wiring that matters: construction stays off the GUI thread (page
 // dispatcher), presentation marshals through guithread.Do, and the
 // overlay lands on the host window.
+
+// quietChooser turns off the picker's post-paint focus retries for one test.
+// The retries exist because fyne caches renderers during a paint; the software
+// test driver has no paint cycle, and it runs their queued work on the timer's
+// goroutine rather than the GUI goroutine, so they walk the same tree the test
+// is driving and the race detector reports it. See chooserDelayedFocus.
+func quietChooser(t *testing.T) {
+	t.Helper()
+	on := chooserDelayedFocus
+	chooserDelayedFocus = false
+	t.Cleanup(func() { chooserDelayedFocus = on })
+}
+
 func TestFolderChooserOpensOverlay(t *testing.T) {
+	quietChooser(t)
 	test.NewApp()
 	guithread.SetMain()
 
@@ -38,6 +52,7 @@ func TestFolderChooserOpensOverlay(t *testing.T) {
 }
 
 func TestFileChooserPrefillsAndReplacesOverlay(t *testing.T) {
+	quietChooser(t)
 	test.NewApp()
 	guithread.SetMain()
 
@@ -72,6 +87,7 @@ func TestFileChooserPrefillsAndReplacesOverlay(t *testing.T) {
 // Drive the picker through its exported accept/cancel path rather than
 // canvas clicks: the callback contract is what the bridge depends on.
 func TestChooserCallbacks(t *testing.T) {
+	quietChooser(t)
 	test.NewApp()
 	guithread.SetMain()
 

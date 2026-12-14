@@ -6,6 +6,32 @@
 
 - Nothing yet.
 
+## [0.20.2] - 2026-12-14
+
+### Fixed
+
+- **Opening a file chooser could hang the host, and a host's chooser tests could
+  not run under `-race`.** Both came from the file picker in fyne-addons, and
+  fynerisor now deals with each. The picker retries focusing its name entry
+  after a paint (40ms and 250ms timers) and serialized those retries with
+  teardown using one mutex, which it held across `Canvas().Focus`. A focus call
+  walking the widget tree can hand work back to the GUI thread, so a `Dismiss`
+  running there - accepting or cancelling the dialog - waited on a lock held by
+  a goroutine waiting for it: an embedding host's file-dialog test hung until
+  its own timeout. The upstream fix keeps that mutex on the state the retries
+  re-check and gives their canvas work a lock of its own. Separately, the flag
+  that keeps the retries out of a test window was unexported, so a host driving
+  the picker in its own tests had no way to ask for no timers, and the retry's
+  queued work runs on the timer's goroutine under fyne's software test driver -
+  which is what the race detector reported against the scene3 chooser tests.
+  `kdefilepicker.SetDelayedFocus` is exported now, and the scene3 choosers turn
+  the retries off for the duration of their tests.
+
+### Dependencies
+
+- fyne-addons `d33c854` (was `20d000e`): the two fixes above, plus a test that
+  pins the mutex discipline with the retries left on as they are in production.
+
 ## [0.20.1] - 2026-12-14
 
 ### Fixed
