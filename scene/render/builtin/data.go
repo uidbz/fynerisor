@@ -522,7 +522,7 @@ func newLog(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	l := &logLive{bc: bc, max: logMaxLines(bc, n)}
 	l.list = widget.NewList(
 		func() int { return len(l.lines) },
-		func() fyne.CanvasObject { return widget.NewLabel("") },
+		logLineTemplate,
 		func(id widget.ListItemID, obj fyne.CanvasObject) {
 			if id < len(l.lines) {
 				obj.(*widget.Label).SetText(l.lines[id])
@@ -531,6 +531,18 @@ func newLog(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	)
 	l.setLines(bc.Str(n, "text", ""))
 	return l, nil
+}
+
+// logLineTemplate builds one line of a log. It is a selectable label, which is
+// what makes the text copyable: drag to select, double tap a word, triple tap
+// the line, right-click for the Copy menu, and Ctrl+C once something is
+// selected. A plain label in a virtual list cannot be selected at all, so a
+// page's report - a container's error output, say - could only be read off the
+// screen. The classic widget.Log builds its rows the same way.
+func logLineTemplate() fyne.CanvasObject {
+	line := widget.NewLabel("")
+	line.Selectable = true
+	return line
 }
 
 // logMaxLines reads maxLines clamped to the spec range (10..100000).

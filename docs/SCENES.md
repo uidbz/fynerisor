@@ -230,6 +230,11 @@ Useful details:
   a same-origin check.
 - Images, shapes, and icons get an invisible event surface when they carry
   actions; entering or leaving a shape emits hover events.
+- **`log`** lines are selectable text: drag to select, double tap a word, triple
+  tap the whole line, right-click for the Copy menu, and Ctrl+C once something is
+  selected. A page's report is meant to be copied out, not transcribed - which is
+  the difference a virtual list makes, since a plain label row in a list cannot
+  be selected at all.
 
 ## Events and actions
 

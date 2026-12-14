@@ -105,6 +105,124 @@ func TestLogAppender(t *testing.T) {
 	}
 }
 
+// A log line has to be selectable, or the text can only be read off the screen.
+// The report of a failed container run is the case that matters: the reader
+// needs the error line, not a transcription.
+func TestLogLinesAreCopyable(t *testing.T) {
+	a := test.NewApp()
+	defer a.Quit()
+	v := render.NewView(dataDoc(), render.Options{Registry: NewRegistry()})
+	w := test.NewWindow(v)
+	defer w.Close()
+	w.Resize(fyne.NewSize(1000, 700))
+
+	obj, ok := v.LiveObject("lg")
+	if !ok {
+		t.Fatal("no live object lg")
+	}
+	list, okl := obj.(*widget.List)
+	if !okl {
+		t.Fatalf("lg is %T, want list", obj)
+	}
+
+	// Rows are virtual: walk what the list built.
+	var lines []*widget.Label
+	var handler fyne.CanvasObject
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		if l, isLabel := o.(*widget.Label); isLabel {
+			lines = append(lines, l)
+		}
+		// The row's answer to a right-click (the Copy menu) and to a shortcut
+		// (Ctrl+C) is one object: fyne's selectable text helper.
+		if _, tapable := o.(fyne.SecondaryTappable); tapable && handler == nil {
+			if _, scutable := o.(fyne.Shortcutable); scutable {
+				handler = o
+			}
+		}
+		if c, isCont := o.(*fyne.Container); isCont {
+			for _, ch := range c.Objects {
+				walk(ch)
+			}
+			return
+		}
+		if w, isWidget := o.(fyne.Widget); isWidget {
+			if r := test.WidgetRenderer(w); r != nil {
+				for _, ch := range r.Objects() {
+					walk(ch)
+				}
+			}
+		}
+	}
+	walk(list)
+	if len(lines) == 0 {
+		t.Fatal("the log built no row labels")
+	}
+	for i, l := range lines {
+		if !l.Selectable {
+			t.Errorf("log row %d is not selectable: its text cannot be selected or copied", i)
+		}
+	}
+	if handler == nil {
+		t.Error("no log row handles both a secondary tap (the Copy menu) and a shortcut (Ctrl+C)")
+	}
+
+	// Triple tap selects the whole line, Ctrl+C puts it on the clipboard.
+	test.DoubleTap(handler.(fyne.DoubleTappable))
+	test.Tap(handler.(fyne.Tappable))
+	if lines[0].SelectedText() != "line1" {
+		t.Fatalf("triple tap selected %q, want the whole line", lines[0].SelectedText())
+	}
+	handler.(fyne.Shortcutable).TypedShortcut(&fyne.ShortcutCopy{})
+	if got := a.Clipboard().Content(); got != "line1" {
+		t.Errorf("Ctrl+C put %q on the clipboard, want line1", got)
+	}
+
+	// Right-click offers the same thing as a menu. fyne shows the menu inside an
+	// internal overlay container, so look for the menu below what was added.
+	before := len(w.Canvas().Overlays().List())
+	test.TapSecondary(handler.(fyne.SecondaryTappable))
+	menus := 0
+	for _, o := range w.Canvas().Overlays().List()[before:] {
+		if containsMenu(o) {
+			menus++
+		}
+	}
+	if menus == 0 {
+		t.Error("right-click on a log line opens no menu")
+	}
+}
+
+// containsMenu reports whether obj is a popup menu or holds one. The popup is a
+// *widget.PopUpMenu (which embeds, rather than is, *widget.Menu) wrapped in an
+// internal overlay container that cannot be named from outside fyne.
+func containsMenu(obj fyne.CanvasObject) bool {
+	if _, isMenu := obj.(*widget.Menu); isMenu {
+		return true
+	}
+	if _, isMenu := obj.(*widget.PopUpMenu); isMenu {
+		return true
+	}
+	if c, isCont := obj.(*fyne.Container); isCont {
+		for _, ch := range c.Objects {
+			if containsMenu(ch) {
+				return true
+			}
+		}
+		return false
+	}
+	if w, isWidget := obj.(fyne.Widget); isWidget {
+		if r := test.WidgetRenderer(w); r != nil {
+			for _, ch := range r.Objects() {
+				if containsMenu(ch) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func TestFormFieldItems(t *testing.T) {
 	a := test.NewApp()
 	defer a.Quit()
