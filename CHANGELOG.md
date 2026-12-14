@@ -4,6 +4,12 @@
 
 ### Dependencies
 
+- Nothing yet.
+
+## [0.18.0] - 2026-12-14
+
+### Dependencies
+
 - Fyne v2.8.3 (from v2.8.2): draggable scroll-bar gutter, Form validity
   fix, Table header-row keyboard navigation, Markdown line breaks and panic
   fixes, multiline Entry scroll fixes, text/scroll performance.
