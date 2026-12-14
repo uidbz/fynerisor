@@ -6,6 +6,23 @@
 
 - Nothing yet.
 
+## [0.20.6] - 2026-12-14
+
+### Added
+
+- **A log's whole report can be copied.** Making the lines selectable (v0.20.5)
+  was half the job: every line is a row of a virtual list, so a drag selects
+  within one line, and the list answers the pointer only where a line actually
+  is. Below the last line, in the gaps between rows and on the scrollbar there is
+  nothing to click, and a reader who wants the report as a whole - the full
+  container output behind a page's "see the container report" - had nothing at
+  all. A log is now mounted in a box, and a right-click anywhere the lines do not
+  claim opens a menu with **Copy all**: the whole buffered line buffer goes to
+  the clipboard. When a line has a selection the menu carries **Copy** too, so
+  the click does not have to land in a particular place to do the right thing.
+  Right-clicking a line itself still gives fyne's own Copy menu, and the buffer,
+  the row height and the virtual list are unchanged.
+
 ## [0.20.5] - 2026-12-14
 
 ### Fixed
