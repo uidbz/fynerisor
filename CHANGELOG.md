@@ -6,6 +6,24 @@
 
 - Nothing yet.
 
+## [0.20.4] - 2026-12-14
+
+### Removed
+
+- **`cmd/fynerisor/FyneApp.toml` and `cmd/fynerisor-designer/FyneApp.toml`.**
+  Both only fed `fyne package` for the two command-line tools, nothing in the
+  code read them, and both still said `Version = "0.18.0"` because they had been
+  left out of the release ritual since v0.18.0 - CLAUDE.md listed them, so every
+  release reopened the question of whether the stale numbers meant something.
+  Packaging those two binaries is a `go build` away, and `fyne package` takes
+  `-app-id`/`-icon` on its command line when it is ever wanted.
+  `cmd/fynerisor-browser/FyneApp.toml` stays and is not release metadata: it
+  bakes the `HomeURL` custom metadata a mobile build cannot get any other way
+  (`cmd/fynerisor-browser/main.go` reads `Metadata().Custom["HomeURL"]`) and
+  carries the APK's name, ID and icon, which `build-android.sh` relies on. Its
+  `Version` is set when that app is packaged. The release ritual now says that
+  explicitly instead of listing packaging files.
+
 ## [0.20.3] - 2026-12-14
 
 ### Fixed
