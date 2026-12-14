@@ -312,10 +312,16 @@ func (g *ScatterChart) AddVLine(ctx context.Context, x float64, col color.Color,
 	return idx, nil
 }
 
-// AddEllipse adds an ellipse centred at (cx,cy) with data-space radii rx/ry -
-// a Hotelling T2 confidence ellipse, for example - and returns its series
-// index.
+// AddEllipse adds an axis-aligned ellipse centred at (cx,cy) with data-space
+// radii rx/ry and returns its series index.
 func (g *ScatterChart) AddEllipse(ctx context.Context, cx, cy, rx, ry float64, col color.Color, width float32) (int, error) {
+	return g.AddRotatedEllipse(ctx, cx, cy, rx, ry, 0, col, width)
+}
+
+// AddRotatedEllipse adds the same ellipse turned by rot radians. A confidence
+// ellipse computed from data is generally rotated, and the chart draws an
+// ellipse as a sampled closed polyline either way.
+func (g *ScatterChart) AddRotatedEllipse(ctx context.Context, cx, cy, rx, ry, rot float64, col color.Color, width float32) (int, error) {
 	if rx <= 0 || ry <= 0 {
 		return 0, fmt.Errorf("chart error: AddEllipse: radii must be > 0 (got %v, %v)", rx, ry)
 	}
@@ -330,7 +336,7 @@ func (g *ScatterChart) AddEllipse(ctx context.Context, cx, cy, rx, ry float64, c
 		if sr.lineWidth == 0 {
 			sr.lineWidth = 1.5
 		}
-		sr.xvals, sr.yvals = ellipsePoints(cx, cy, rx, ry, 64)
+		sr.xvals, sr.yvals = ellipsePointsRotated(cx, cy, rx, ry, rot, 64)
 		g.series = append(g.series, sr)
 		idx = len(g.series) - 1
 		g.recomputeDomains()

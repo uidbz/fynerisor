@@ -242,12 +242,22 @@ func (s *ScatterChart) hitTest(px, py float32, xs, ys *linearScale) (hitResult, 
 // ellipsePoints samples a closed ellipse polyline (steps+1 points, first
 // equals last) centered at (cx,cy) with the given data-unit radii.
 func ellipsePoints(cx, cy, rx, ry float64, steps int) ([]float64, []float64) {
+	return ellipsePointsRotated(cx, cy, rx, ry, 0, steps)
+}
+
+// ellipsePointsRotated samples a closed ellipse outline turned by rot radians.
+// A confidence ellipse from a statistics run (Hotelling T2, for example) is
+// generally rotated, so the rotation belongs to the geometry rather than to
+// whatever script is drawing it.
+func ellipsePointsRotated(cx, cy, rx, ry, rot float64, steps int) ([]float64, []float64) {
 	xs := make([]float64, steps+1)
 	ys := make([]float64, steps+1)
 	for k := 0; k <= steps; k++ {
 		t := 2 * math.Pi * float64(k) / float64(steps)
-		xs[k] = cx + rx*math.Cos(t)
-		ys[k] = cy + ry*math.Sin(t)
+		u := rx * math.Cos(t)
+		v := ry * math.Sin(t)
+		xs[k] = cx + u*math.Cos(rot) - v*math.Sin(rot)
+		ys[k] = cy + u*math.Sin(rot) + v*math.Cos(rot)
 	}
 	// Close exactly: sin/cos(2*pi) are not bit-exact roundings of 0/1.
 	xs[steps], ys[steps] = xs[0], ys[0]

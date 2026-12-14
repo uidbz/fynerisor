@@ -38,13 +38,13 @@ const chartScript = `
 // chart handle stays the receiver of the next call.
 export const init = (doc: Doc, state: State): Outcome => {
   const sc = widget.scatterChart("Scores", "t1", "t2", [1.0, 2.0], [3.0, 4.0]);
-  const fit = sc.addSeries([0.0, 3.0], [0.0, 3.0], "#ff0000", 1.5);
+  const fit = sc.addSeries([0.0, 3.0], [0.0, 3.0], "#ff0000", 1.5, 0.0);
   const colors = sc.setSeriesPointColors(0, ["#111111", "#222222"]);
   const labels = colors.setSeriesPointLabels(0, ["alpha", "beta"]);
   const sizes = labels.setSeriesMarkerSizes(0, [8.0, 2.0]);
   const marker = sizes.setSeriesMarkerSize(1, 5.0);
   const width = marker.setSeriesLineWidth(1, 2.0);
-  const ellipse = width.addEllipse(1.5, 3.5, 0.4, 0.5, "#888888", 1.0);
+  const ellipse = width.addRotatedEllipse(1.5, 3.5, 0.4, 0.5, 0.61, "#888888", 1.0);
   const hline = ellipse.addHLine(3.5);
   const vline = hline.addVLine(1.5, "#00aa00", 1.0);
   const count = vline.seriesCount();

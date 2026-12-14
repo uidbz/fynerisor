@@ -349,12 +349,12 @@ const mounted = node("plot").setWidget(limit);
 | operation | kinds | notes |
 |---|---|---|
 | `setPoints(x, y)` | scatter, line | replace the primary series |
-| `addSeries(x, y, color?, lineWidth?)` | scatter, line | omitted colour takes the palette, omitted width the default |
+| `addSeries(x, y, color?, lineWidth?, markerSize?)` | scatter, line | omitted colour takes the palette, omitted width the default; a supplied marker size is honoured even as 0 (markers off, which is how a fitted line is drawn) |
 | `clearSeries()`, `seriesCount()` | scatter, line | the primary series always stays |
 | `setSeriesColor(i, color)`, `setSeriesLineWidth(i, w)` | scatter, line | |
 | `setSeriesMarkerSize(i, size)`, `setSeriesMarkerSizes(i, sizes)` | scatter | per-point sizes override the series size |
 | `setSeriesPointColors(i, colors)`, `setSeriesPointLabels(i, labels)` | scatter | one entry per point; an empty colour uses the series colour |
-| `addHLine(y, color?, lineWidth?)`, `addVLine(x, …)`, `addEllipse(cx, cy, rx, ry, …)` | see below | reference geometry; ellipse is scatter only |
+| `addHLine(y, color?, lineWidth?)`, `addVLine(x, …)`, `addEllipse(cx, cy, rx, ry, …)`, `addRotatedEllipse(cx, cy, rx, ry, rot, …)` | see below | reference geometry; ellipses are scatter only, and a computed confidence ellipse is usually rotated |
 | `setBarValues(values)`, `setBarData(labels, values)`, `setBarColor(i, color)`, `setErrorBars(errors)` | bar | |
 | `addHLine(y, …)`, `removeHLines()` | bar | control limits, kept apart from the bars |
 

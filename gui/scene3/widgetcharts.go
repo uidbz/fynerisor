@@ -49,7 +49,7 @@ func chartHandleMethods() map[string]risor3.Function {
 			}
 			return w, nil
 		}},
-		"addSeries": {Type: "(x: float[], y: float[], color?: string, lineWidth?: float) => Widget !",
+		"addSeries": {Type: "(x: float[], y: float[], color?: string, lineWidth?: float, markerSize?: float) => Widget !",
 			Impl: func(c *risor3.Call, args []any) (any, error) {
 				w := args[0].(*widgetHandle)
 				col, width, err := seriesStyle(args, 3)
@@ -57,9 +57,17 @@ func chartHandleMethods() map[string]risor3.Function {
 					return nil, err
 				}
 				xs, ys := toFloatSlice(args[1]), toFloatSlice(args[2])
+				// A supplied marker size is honoured even when it is 0 (markers
+				// off, which is how a fitted line is drawn); an omitted one
+				// leaves the chart's default.
+				st := risorchart.ScatterStyle{Color: col, LineWidth: width}
+				if len(args) > 5 {
+					st.MarkerSize = float32(eventFloat(args[5]))
+					st.MarkerSizeSet = true
+				}
 				switch ch := w.obj.(type) {
 				case *risorchart.ScatterChart:
-					if _, err := ch.AddSeries(c.Context(), xs, ys, risorchart.ScatterStyle{Color: col, LineWidth: width}); err != nil {
+					if _, err := ch.AddSeries(c.Context(), xs, ys, st); err != nil {
 						return nil, err
 					}
 				case *risorchart.LineChart:
@@ -238,6 +246,23 @@ func chartHandleMethods() map[string]risor3.Function {
 				}
 				if _, err := sc.AddEllipse(c.Context(), eventFloat(args[1]), eventFloat(args[2]),
 					eventFloat(args[3]), eventFloat(args[4]), col, width); err != nil {
+					return nil, err
+				}
+				return w, nil
+			}},
+		"addRotatedEllipse": {Type: "(cx: float, cy: float, rx: float, ry: float, rot: float, color?: string, lineWidth?: float) => Widget !",
+			Impl: func(c *risor3.Call, args []any) (any, error) {
+				w := args[0].(*widgetHandle)
+				col, width, err := seriesStyle(args, 6)
+				if err != nil {
+					return nil, err
+				}
+				sc, err := w.scatterChart("addRotatedEllipse")
+				if err != nil {
+					return nil, err
+				}
+				if _, err := sc.AddRotatedEllipse(c.Context(), eventFloat(args[1]), eventFloat(args[2]),
+					eventFloat(args[3]), eventFloat(args[4]), eventFloat(args[5]), col, width); err != nil {
 					return nil, err
 				}
 				return w, nil
