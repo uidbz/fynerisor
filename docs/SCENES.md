@@ -186,6 +186,15 @@ Fyne has no height-for-width pass. A free container inside a `vbox`/`hbox` only
 sees a minimum size along the main axis, so give it `place.minH` or use a
 `border` center, `stack`, `split`, or tab (they hand it the remaining space).
 
+An `hbox` also keeps its children at their **minimum** width across the axis,
+which is the usual reason a field suddenly looks tiny: an `entry` next to a
+button in an `hbox` collapses to the entry's minimum. When one child should
+fill the row, make the row a `border` and put that child in the `center` slot
+with the fixed children pinned to `left`/`right`. A `vbox` does stretch its
+children across the axis, and a `grid` splits the width evenly between its
+columns, so a small set of same-rank buttons belongs in a `grid`, not in a row
+of `hbox`es.
+
 ## Components
 
 The authoritative component list — every property, default, event, and slot —
