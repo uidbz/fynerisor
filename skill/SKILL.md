@@ -95,6 +95,13 @@ page-scoped `scene` object to `Window.ExecuteWith`, or by opening a v3 page with
 - Free canvases use `render.FreeLayout`: `fit|fill|stretch|none` with anchors.
   Background and hotspots share the same transform, so never position hotpots
   by hand outside the design coordinates.
+- Ordered containers size children by minimum: an `hbox` keeps every child at its
+  own **minimum width** (so an `entry` beside a `button` collapses), a `vbox`
+  stretches children across its axis, and a `grid` splits its width evenly
+  between columns. The child that must fill a row goes in a `border` centre with
+  its fixed siblings pinned `left`/`right`; a set of same-rank buttons belongs in
+  a `grid` rather than in stacked hboxes. A `place.slot` on such a container is
+  read by its parent, which is why `fynerisor check` judges slots by the parent.
 - Components with actions (images, shapes, icons) sit in a stack under a
   transparent event surface; `hotspot` is the dedicated point-and-click widget.
 - Runtime `node.Set`/`SetPlace` changes are **not** written to the document.
