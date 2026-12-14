@@ -380,6 +380,28 @@ func TestLogCopyAllMenu(t *testing.T) {
 	}
 	list := logList(t, obj) // the lines still live in the list inside the box
 
+	// The list may claim only the lines it paints. fyne's list is a
+	// fyne.Focusable and answers the driver's hit test everywhere it covers,
+	// so a full-height list would eat every click in the empty part of the
+	// log before the box ever saw one - which is what it did.
+	if list.Size().Height >= box.Size().Height {
+		t.Fatalf("the list spans the box (list %v in box %v): the box has no space of its own",
+			list.Size(), box.Size())
+	}
+	pick := logDeepest(w, logAbs(box).Add(fyne.NewPos(40, box.Size().Height-20)),
+		func(o fyne.CanvasObject) bool {
+			// the exact set the glfw driver's hit test stops at, so this says
+			// what a real click reaches, not what one of our methods could do
+			switch o.(type) {
+			case fyne.Tappable, fyne.SecondaryTappable, fyne.DoubleTappable, fyne.Focusable, desktop.Mouseable:
+				return true
+			}
+			return false
+		})
+	if pick != fyne.CanvasObject(box) {
+		t.Errorf("a press in the space below the lines reaches %T, want the box that offers the menu", pick)
+	}
+
 	// Right click in the empty part of the box: inside the widget, on no line.
 	empty := logAbs(box).Add(fyne.NewPos(40, box.Size().Height-20))
 	target := logDeepest(w, empty, func(o fyne.CanvasObject) bool {

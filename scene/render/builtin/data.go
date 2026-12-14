@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/uidbz/fynerisor/gui/widget/tablewidget"
@@ -515,6 +516,7 @@ type logLive struct {
 	bc    *render.BuildContext
 	box   *logBox
 	list  *widget.List
+	probe *widget.Label   // measures a row's height before the list has built one
 	rows  []*widget.Label // the row labels the list has built: the copy menu asks them what is selected
 	lines []string
 	max   int
@@ -522,6 +524,8 @@ type logLive struct {
 
 func newLog(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	l := &logLive{bc: bc, max: logMaxLines(bc, n)}
+	l.probe = widget.NewLabel("")
+	l.probe.Selectable = true
 	l.list = widget.NewList(
 		func() int { return len(l.lines) },
 		l.newLine,
@@ -553,12 +557,12 @@ func (l *logLive) newLine() fyne.CanvasObject {
 	return line
 }
 
-// logBox is the surface a log is mounted as. Its list paints the lines, but the
-// list only answers events where a line is: below the last line, in the gaps
-// between rows and on the padding there is nothing for a right click to land
-// on, and a reader who cannot find the one line they want has no way to get the
-// report out at all. The box takes those clicks and offers the menu: copy what
-// is selected, and copy the whole buffer.
+// logBox is the surface a log is mounted as. Its list paints the lines, but a
+// reader who cannot find the one line they want has no way to get the report
+// out at all, and the list itself is no place to ask: the driver stops every
+// click at the list, which answers it with nothing. The box keeps the space
+// the lines do not fill, takes the clicks that land there, and offers the
+// menu: copy what is selected, and copy the whole buffer.
 type logBox struct {
 	widget.BaseWidget
 	log *logLive
@@ -571,13 +575,60 @@ func newLogBox(l *logLive) *logBox {
 }
 
 func (b *logBox) CreateRenderer() fyne.WidgetRenderer {
-	return widget.NewSimpleRenderer(b.log.list)
+	return &logBoxRenderer{box: b}
+}
+
+// logBoxRenderer gives the list only the space its lines take up, which is the
+// reason the box exists. A fyne List answers every pointer event that lands
+// inside it - it is a fyne.Focusable, so the driver stops there even over the
+// list's empty viewport - and does nothing with it. At full height, a right
+// click below the last line is one the list eats. Cut to the height of its
+// lines, the space below them belongs to the box, and the box has a use for it.
+type logBoxRenderer struct{ box *logBox }
+
+func (r *logBoxRenderer) Layout(size fyne.Size) {
+	h := r.box.log.contentHeight()
+	if h > size.Height {
+		h = size.Height
+	}
+	list := r.box.log.list
+	list.Move(fyne.NewPos(0, 0))
+	list.Resize(fyne.NewSize(size.Width, h))
+}
+
+func (r *logBoxRenderer) MinSize() fyne.Size { return r.box.log.list.MinSize() }
+func (r *logBoxRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{r.box.log.list}
+}
+func (r *logBoxRenderer) Destroy() {}
+
+// Refresh relayouts before it refreshes: lines come and go without anyone
+// resizing the box, and the split of its height between list and box is
+// exactly what those lines decide.
+func (r *logBoxRenderer) Refresh() {
+	r.Layout(r.box.Size())
+	r.box.log.list.Refresh()
+}
+
+// contentHeight is what the list needs for the buffered lines: fyne's list
+// starts rows at the top edge and steps each one by the row's height plus a
+// padding-wide gap.
+func (l *logLive) contentHeight() float32 {
+	n := len(l.lines)
+	if n == 0 {
+		return 0
+	}
+	rowH := l.probe.MinSize().Height
+	return float32(n) * (rowH + theme.Size(theme.SizeNamePadding))
 }
 
 // TappedSecondary is a right click anywhere in the box that a line does not
 // claim. A right click on a line is answered by the line itself, with fyne's
 // Copy; this is the same menu plus the item a single line can never offer.
 func (b *logBox) TappedSecondary(ev *fyne.PointEvent) {
+	if len(b.log.lines) == 0 {
+		return // nothing buffered, nothing to copy
+	}
 	app := fyne.CurrentApp()
 	c := app.Driver().CanvasForObject(b)
 	if c == nil {
@@ -620,7 +671,7 @@ func (l *logLive) Update(n *scene.Node, changed scene.Fields) error {
 	} else {
 		l.trim()
 	}
-	l.list.Refresh()
+	l.box.Refresh()
 	return nil
 }
 
