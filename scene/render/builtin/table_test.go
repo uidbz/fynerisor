@@ -446,7 +446,7 @@ func TestTableIconColumns(t *testing.T) {
 	}
 
 	// Theme names paint instantly.
-	if byWant["folder"].Resource == nil || byWant["document"].Resource == nil {
+	if byWant["folder"].icon.Resource == nil || byWant["document"].icon.Resource == nil {
 		t.Error("theme icon names did not paint")
 	}
 	// The asset loads run off-thread; wait for both to land through the
@@ -464,11 +464,11 @@ func TestTableIconColumns(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if got := byWant["icons/x-office-spreadsheet.svg"].Resource.Name(); got != "x-office-spreadsheet.svg" {
+	if got := byWant["icons/x-office-spreadsheet.svg"].icon.Resource.Name(); got != "x-office-spreadsheet.svg" {
 		t.Errorf("asset icon = %s, want the resolved svg", got)
 	}
 	// A missing asset says so once on the status line and stays blank.
-	if byWant["icons/missing.svg"].Resource != nil {
+	if byWant["icons/missing.svg"].icon.Resource != nil {
 		t.Error("missing asset painted something")
 	}
 	says := false
@@ -481,15 +481,34 @@ func TestTableIconColumns(t *testing.T) {
 		t.Error("missing icon asset was not reported on the status line")
 	}
 
-	// Tapping an icon cell is a row tap like any other cell: the icon
-	// cell is itself tappable (the bare icon is not).
+	// Taps go the way the driver sends them: the canvas hit test hands the
+	// press to the deepest tappable object under the pointer, so this also
+	// proves the custom cells are widgets the driver can reach (a plain
+	// wrapper struct around a label or icon would be invisible here).
 	var taps []map[string]any
 	v.On("tbl", "cellTapped", func(e map[string]any) { taps = append(taps, e) })
+	drv := fyne.CurrentApp().Driver()
+
+	var iconHit *iconCell
 	for _, o := range treeObjects(tl.tw.Instance) {
 		if ic, ok := o.(*iconCell); ok && ic.Visible() && ic.want == "folder" {
-			test.Tap(ic)
+			at := drv.AbsolutePositionForObject(ic).Add(
+				fyne.NewPos(ic.Size().Width/2, ic.Size().Height/2))
+			target := tableDeepest(w, at, func(o fyne.CanvasObject) bool {
+				_, isTap := o.(fyne.Tappable)
+				return isTap
+			})
+			hc, ok := target.(*iconCell)
+			if !ok {
+				t.Fatalf("the driver gives the press at %v to %T, want the icon cell", at, target)
+			}
+			iconHit = hc
+			hc.Tapped(&fyne.PointEvent{Position: fyne.NewPos(1, 1), AbsolutePosition: at})
 			break
 		}
+	}
+	if iconHit == nil {
+		t.Fatal("no tappable folder icon cell found")
 	}
 	if len(taps) != 1 || taps[0]["dataRow"] != 0 || taps[0]["text"] != "folder" {
 		t.Errorf("icon cell tap = %v, want one cellTapped for row 0", taps)
@@ -497,12 +516,59 @@ func TestTableIconColumns(t *testing.T) {
 
 	// And a plain text column keeps its tap path in widget mode too.
 	for _, o := range treeObjects(tl.tw.Instance) {
-		if lc, ok := o.(*labelCell); ok && lc.Visible() && lc.Text == "a" {
-			test.Tap(lc)
+		if lc, ok := o.(*labelCell); ok && lc.Visible() && lc.label.Text == "a" {
+			at := drv.AbsolutePositionForObject(lc).Add(
+				fyne.NewPos(lc.Size().Width/2, lc.Size().Height/2))
+			target := tableDeepest(w, at, func(o fyne.CanvasObject) bool {
+				_, isTap := o.(fyne.Tappable)
+				return isTap
+			})
+			lcHit, ok := target.(*labelCell)
+			if !ok {
+				t.Fatalf("the driver gives the press at %v to %T, want the label cell", at, target)
+			}
+			lcHit.Tapped(&fyne.PointEvent{Position: fyne.NewPos(1, 1), AbsolutePosition: at})
 			break
 		}
 	}
 	if len(taps) != 2 || taps[1]["dataRow"] != 0 || taps[1]["text"] != "a" {
 		t.Errorf("label cell tap = %v, want a second cellTapped for row 0", taps)
 	}
+}
+
+// tableDeepest is the driver's question at a point: walk the window's
+// object tree to that position and return the deepest object that match()
+// accepts (the fyne log fixtures use the same shape, see data_test.go).
+func tableDeepest(w fyne.Window, abs fyne.Position, match func(fyne.CanvasObject) bool) fyne.CanvasObject {
+	var chain []fyne.CanvasObject
+	drv := fyne.CurrentApp().Driver()
+	var rec func(fyne.CanvasObject)
+	rec = func(o fyne.CanvasObject) {
+		pos := drv.AbsolutePositionForObject(o)
+		size := o.Size()
+		if abs.X < pos.X || abs.X > pos.X+size.Width || abs.Y < pos.Y || abs.Y > pos.Y+size.Height {
+			return
+		}
+		chain = append(chain, o)
+		if c, isCont := o.(*fyne.Container); isCont {
+			for _, ch := range c.Objects {
+				rec(ch)
+			}
+			return
+		}
+		if wid, isWidget := o.(fyne.Widget); isWidget {
+			if r := test.WidgetRenderer(wid); r != nil {
+				for _, ch := range r.Objects() {
+					rec(ch)
+				}
+			}
+		}
+	}
+	rec(w.Content())
+	for i := len(chain) - 1; i >= 0; i-- {
+		if match(chain[i]) {
+			return chain[i]
+		}
+	}
+	return nil
 }

@@ -31,7 +31,7 @@
 //
 // # Version
 //
-// Current Version: 0.20.10
+// Current Version: 0.20.11
 // Risor Compatibility: v2.2+ for classic scripts (arrow functions required);
 // go/v3 v3.0.0 for scene3 pages. The two are separate
 // modules and coexist in one binary.

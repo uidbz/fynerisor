@@ -400,9 +400,9 @@ func (l *tableLive) createCell(col, _ int) fyne.CanvasObject {
 	case l.isBtnCol(name):
 		return widget.NewButton("", nil)
 	case l.isIconCol(name):
-		return &iconCell{Icon: widget.NewIcon(nil)}
+		return newIconCell()
 	}
-	return &labelCell{Label: widget.NewLabel("")}
+	return newLabelCell()
 }
 
 func (l *tableLive) updateCell(col, row int, obj fyne.CanvasObject) {
@@ -438,7 +438,7 @@ func (l *tableLive) updateCell(col, row int, obj fyne.CanvasObject) {
 		}
 		o.OnTapped = emitTap
 	case *labelCell:
-		o.SetText(text)
+		o.label.SetText(text)
 		o.onTap = emitTap
 	case *iconCell:
 		o.onTap = emitTap
@@ -446,16 +446,26 @@ func (l *tableLive) updateCell(col, row int, obj fyne.CanvasObject) {
 	}
 }
 
-// iconCell is one icon-column cell. want names the reference it should
-// show; it is the staleness guard for async asset loads, which land on
-// cells that the table may have rebound to another row in the meantime.
-// The icon itself is not tappable, so the cell carries the tap: a tap on
-// an icon is a row tap, the same cellTapped a text cell or a button cell
-// emits.
+// iconCell is one icon-column cell: a real widget hosting an icon, so the
+// driver's hit test reaches it and a tap on an icon is a row tap like any
+// other cell. want names the reference it should show; it is the staleness
+// guard for async asset loads, which land on cells the table may have
+// rebound to another row in the meantime.
 type iconCell struct {
-	*widget.Icon
+	widget.BaseWidget
+	icon  *widget.Icon
 	want  string
 	onTap func()
+}
+
+func newIconCell() *iconCell {
+	c := &iconCell{icon: widget.NewIcon(nil)}
+	c.ExtendBaseWidget(c)
+	return c
+}
+
+func (c *iconCell) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(c.icon)
 }
 
 func (c *iconCell) Tapped(_ *fyne.PointEvent) {
@@ -464,14 +474,24 @@ func (c *iconCell) Tapped(_ *fyne.PointEvent) {
 	}
 }
 
-// labelCell is a widget-mode text cell. Widget mode wraps real widgets,
-// where the flextable's string-mode tap path is gone: the label carries
-// its own tap so a text column stays a row tap exactly as in string mode
-// (otherwise tables with button or icon columns would have dead text
-// columns).
+// labelCell is a widget-mode text cell, also a real widget: in widget mode
+// the flextable's string-mode tap path is gone, and an unregistered
+// wrapper is invisible to the driver's hit test, so text columns would be
+// dead space. The label carries its own tap instead.
 type labelCell struct {
-	*widget.Label
+	widget.BaseWidget
+	label *widget.Label
 	onTap func()
+}
+
+func newLabelCell() *labelCell {
+	c := &labelCell{label: widget.NewLabel("")}
+	c.ExtendBaseWidget(c)
+	return c
+}
+
+func (c *labelCell) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(c.label)
 }
 
 func (c *labelCell) Tapped(_ *fyne.PointEvent) {
@@ -507,15 +527,15 @@ func (l *tableLive) setIcon(c *iconCell, ref string) {
 	}
 	c.want = ref
 	if ref == "" {
-		c.SetResource(nil)
+		c.icon.SetResource(nil)
 		return
 	}
 	if r := iconTheme(ref); r != nil {
-		c.SetResource(r)
+		c.icon.SetResource(r)
 		return
 	}
 	if r, ok := l.iconDone[ref]; ok {
-		c.SetResource(r)
+		c.icon.SetResource(r)
 		return
 	}
 	if l.bc.Assets == nil {
@@ -527,7 +547,7 @@ func (l *tableLive) setIcon(c *iconCell, ref string) {
 		return
 	}
 	l.iconWait[ref] = []*iconCell{c}
-	c.SetResource(nil)
+	c.icon.SetResource(nil)
 	full := resolveAsset(l.bc, ref)
 	go func() {
 		res, err := l.bc.Assets.Open(l.bc.Context, full)
@@ -553,7 +573,7 @@ func (l *tableLive) iconLanded(ref string, res fyne.Resource, err error) {
 	l.iconDone[ref] = res
 	for _, c := range cells {
 		if c.want == ref {
-			c.SetResource(res)
+			c.icon.SetResource(res)
 		}
 	}
 }

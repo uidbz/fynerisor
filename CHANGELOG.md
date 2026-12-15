@@ -6,6 +6,21 @@
 
 - Nothing yet.
 
+## [0.20.11] - 2026-12-15
+
+### Fixed
+
+- **Icon and text cells in widget-mode tables are real widgets.** The
+  first cut wrapped a label or icon in a plain struct with a `Tapped`
+  method. Unit taps worked, but a real click never reached those cells:
+  the driver's hit test only sees registered widgets, so the wrapper was
+  invisible and the press fell through — icon and text columns were
+  dead space in exactly the way the fix intended to cure. Both cells are
+  proper `BaseWidget`s with renderers now; the table test drives the tap
+  through the driver's own deepest-object hit test, the way the running
+  glfw app sends a press. (v0.20.10 has the icon feature with this bug;
+  v0.20.9 and v0.20.10 are superseded.)
+
 ## [0.20.10] - 2026-12-15
 
 ### Fixed
