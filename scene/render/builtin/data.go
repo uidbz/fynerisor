@@ -3,11 +3,13 @@ package builtin
 import (
 	"strconv"
 	"strings"
+	"sync"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/uidbz/fynerisor/gui/guithread"
 	"github.com/uidbz/fynerisor/gui/widget/tablewidget"
 	"github.com/uidbz/fynerisor/scene"
 	"github.com/uidbz/fynerisor/scene/render"
@@ -294,17 +296,26 @@ func (l *fieldLive) DropSpot(local fyne.Position) (render.DropSpot, bool) {
 // apps keep one look. Rows live in the component and are fed through the
 // render.RowModel capability; the TableWidget getters page over them.
 type tableLive struct {
-	bc      *render.BuildContext
-	tw      *tablewidget.TableWidget
-	cols    []string
-	rows    [][]string
-	lastTd  *tablewidget.TableData // currentData: the page() result the table pages over
-	widths  []string               // columnWidths prop: px strings, "" = auto
-	btnCols []string               // buttonColumns prop: column TITLES rendered as buttons
-	id      string
-	ps      int // current pageSize prop: pages per row window as well
-	off     int // absolute offset of rows[0]; 0 for the whole-set form
-	total   int // logical row count; -1 = len(rows) (the whole-set form)
+	bc       *render.BuildContext
+	tw       *tablewidget.TableWidget
+	cols     []string
+	rows     [][]string
+	lastTd   *tablewidget.TableData // currentData: the page() result the table pages over
+	widths   []string               // columnWidths prop: px strings, "" = auto
+	btnCols  []string               // buttonColumns prop: column TITLES rendered as buttons
+	iconCols []string               // iconColumns prop: column TITLES rendered as icons
+
+	// icon column state: an icon cell names its wanted reference (want);
+	// in-flight asset loads are deduplicated per reference (wait), and
+	// loaded resources are kept so rebinds paint instantly (done).
+	iconWait map[string][]*iconCell
+	iconDone map[string]fyne.Resource
+	iconDead bool
+	iconMu   sync.Mutex // guards the three above and every iconCell.want
+	id       string
+	ps       int // current pageSize prop: pages per row window as well
+	off      int // absolute offset of rows[0]; 0 for the whole-set form
+	total    int // logical row count; -1 = len(rows) (the whole-set form)
 }
 
 func newTable(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
@@ -338,7 +349,10 @@ func newTable(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	// property: flextable has no way back to string mode, so Update does
 	// not toggle it.
 	l.btnCols = bc.List(n, "buttonColumns")
-	if len(l.btnCols) > 0 {
+	l.iconCols = bc.List(n, "iconColumns")
+	l.iconWait = map[string][]*iconCell{}
+	l.iconDone = map[string]fyne.Resource{}
+	if len(l.btnCols) > 0 || len(l.iconCols) > 0 {
 		ft := tw.GetFlexTable()
 		ft.SetCreateCell(l.createCell)
 		ft.SetUpdateCell(l.updateCell)
@@ -367,15 +381,28 @@ func (l *tableLive) isBtnCol(name string) bool {
 	return false
 }
 
-// createCell/updateCell: widget-mode cells for button columns. Buttons
-// (re)bind their tap to the cell they currently display on every data
-// generation, so paging, filtering and sorting re-point them at the right
-// source row exactly like the text-cell OnClick path does.
-func (l *tableLive) createCell(col, _ int) fyne.CanvasObject {
-	if l.isBtnCol(l.colName(col)) {
-		return widget.NewButton("", nil)
+func (l *tableLive) isIconCol(name string) bool {
+	for _, c := range l.iconCols {
+		if c == name {
+			return true
+		}
 	}
-	return widget.NewLabel("")
+	return false
+}
+
+// createCell/updateCell: widget-mode cells for button and icon columns.
+// Buttons (re)bind their tap to the cell they currently display on every
+// data generation, so paging, filtering and sorting re-point them at the
+// right source row exactly like the text-cell OnClick path does.
+func (l *tableLive) createCell(col, _ int) fyne.CanvasObject {
+	name := l.colName(col)
+	switch {
+	case l.isBtnCol(name):
+		return widget.NewButton("", nil)
+	case l.isIconCol(name):
+		return &iconCell{Icon: widget.NewIcon(nil)}
+	}
+	return &labelCell{Label: widget.NewLabel("")}
 }
 
 func (l *tableLive) updateCell(col, row int, obj fyne.CanvasObject) {
@@ -394,6 +421,11 @@ func (l *tableLive) updateCell(col, row int, obj fyne.CanvasObject) {
 			dataRow = r
 		}
 	}
+	emitTap := func() {
+		l.bc.Emit(l.id, "cellTapped", map[string]any{
+			"column": l.colName(col), "text": text, "dataRow": dataRow,
+		})
+	}
 	switch o := obj.(type) {
 	case *widget.Button:
 		o.SetText(text)
@@ -404,14 +436,125 @@ func (l *tableLive) updateCell(col, row int, obj fyne.CanvasObject) {
 		} else {
 			o.Enable()
 		}
-		column := l.colName(col)
-		o.OnTapped = func() {
-			l.bc.Emit(l.id, "cellTapped", map[string]any{
-				"column": column, "text": text, "dataRow": dataRow,
-			})
-		}
-	case *widget.Label:
+		o.OnTapped = emitTap
+	case *labelCell:
 		o.SetText(text)
+		o.onTap = emitTap
+	case *iconCell:
+		o.onTap = emitTap
+		l.setIcon(o, text)
+	}
+}
+
+// iconCell is one icon-column cell. want names the reference it should
+// show; it is the staleness guard for async asset loads, which land on
+// cells that the table may have rebound to another row in the meantime.
+// The icon itself is not tappable, so the cell carries the tap: a tap on
+// an icon is a row tap, the same cellTapped a text cell or a button cell
+// emits.
+type iconCell struct {
+	*widget.Icon
+	want  string
+	onTap func()
+}
+
+func (c *iconCell) Tapped(_ *fyne.PointEvent) {
+	if c.onTap != nil {
+		c.onTap()
+	}
+}
+
+// labelCell is a widget-mode text cell. Widget mode wraps real widgets,
+// where the flextable's string-mode tap path is gone: the label carries
+// its own tap so a text column stays a row tap exactly as in string mode
+// (otherwise tables with button or icon columns would have dead text
+// columns).
+type labelCell struct {
+	*widget.Label
+	onTap func()
+}
+
+func (c *labelCell) Tapped(_ *fyne.PointEvent) {
+	if c.onTap != nil {
+		c.onTap()
+	}
+}
+
+// iconTheme names: a few of fyne's own theme icons, which every table gets
+// for free (and they follow the light/dark theme on their own). Any other
+// icon-cell value is an asset reference, resolved against the document base
+// and loaded like an image node's src.
+func iconTheme(ref string) fyne.Resource {
+	switch strings.ToLower(ref) {
+	case "folder":
+		return theme.FolderIcon()
+	case "document", "file":
+		return theme.DocumentIcon()
+	}
+	return nil
+}
+
+// setIcon paints ref into the cell: instantly for theme names and already
+// loaded assets, otherwise through a per-reference deduplicated load.
+// The icon bookkeeping (in-flight loads, loaded resources, each cell's
+// want) is guarded by iconMu: finished loads are applied from the asset
+// callback goroutine while the UI thread may be repainting cells.
+func (l *tableLive) setIcon(c *iconCell, ref string) {
+	l.iconMu.Lock()
+	defer l.iconMu.Unlock()
+	if c.want == ref {
+		return
+	}
+	c.want = ref
+	if ref == "" {
+		c.SetResource(nil)
+		return
+	}
+	if r := iconTheme(ref); r != nil {
+		c.SetResource(r)
+		return
+	}
+	if r, ok := l.iconDone[ref]; ok {
+		c.SetResource(r)
+		return
+	}
+	if l.bc.Assets == nil {
+		l.bc.Statusf("table %s: no asset resolver for icon %q", l.id, ref)
+		return
+	}
+	if cells := l.iconWait[ref]; cells != nil {
+		l.iconWait[ref] = append(cells, c) // a load for this ref is in flight
+		return
+	}
+	l.iconWait[ref] = []*iconCell{c}
+	c.SetResource(nil)
+	full := resolveAsset(l.bc, ref)
+	go func() {
+		res, err := l.bc.Assets.Open(l.bc.Context, full)
+		guithread.Do(func() { l.iconLanded(ref, res, err) })
+	}()
+}
+
+// iconLanded applies a finished asset load to every cell that still wants
+// this reference (cells rebound away from it keep their new want and are
+// skipped).
+func (l *tableLive) iconLanded(ref string, res fyne.Resource, err error) {
+	l.iconMu.Lock()
+	defer l.iconMu.Unlock()
+	cells := l.iconWait[ref]
+	delete(l.iconWait, ref)
+	if l.iconDead {
+		return
+	}
+	if err != nil {
+		l.bc.Statusf("table %s icon %s: %v", l.id, ref, err)
+		return
+	}
+	l.iconDone[ref] = res
+	for _, c := range cells {
+		if c.want == ref {
+			c.SetResource(res)
+		}
 	}
 }
 
@@ -434,7 +577,12 @@ func (l *tableLive) Update(n *scene.Node, _ scene.Fields) error {
 	return nil
 }
 
-func (l *tableLive) Destroy() {}
+// Destroy stops in-flight icon loads from touching this table's cells again.
+func (l *tableLive) Destroy() {
+	l.iconMu.Lock()
+	l.iconDead = true
+	l.iconMu.Unlock()
+}
 
 func (l *tableLive) colName(col int) string {
 	if col >= 0 && col < len(l.cols) {

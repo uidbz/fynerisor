@@ -6,6 +6,25 @@
 
 - Nothing yet.
 
+## [0.20.9] - 2026-12-15
+
+### Added
+
+- **Table icon columns.** A scene table gained the `iconColumns` prop (a
+  list of column titles, like `buttonColumns`): those cells paint their
+  value as an icon instead of text. `folder` and `document`/`file` use
+  fyne's theme icons; any other value is an image reference resolved like
+  an image node's `src` — relative to the document, so an app can ship
+  its icons beside its scene file and any host loads them from the app's
+  own URL. Loads run off the UI thread, deduplicate per reference, and a
+  missing reference reports once on the status line and stays blank.
+- **Widget-mode cells are all tappable now.** A table that uses button
+  or icon columns renders real widgets, and in that mode the tap path
+  used by text cells was gone: text columns were dead space (a latent
+  bug, not icon-specific). Every widget-mode cell — button, icon and
+  text — now emits the same `cellTapped` (icon cells report the icon
+  reference as `cell`), exactly like string-mode tables.
+
 ## [0.20.8] - 2026-12-15
 
 ### Added

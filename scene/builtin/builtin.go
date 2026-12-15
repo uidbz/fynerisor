@@ -373,7 +373,7 @@ func Specs() []scene.ComponentSpec {
 		// ---------------------------------------------------------------- data
 		{
 			Type: "table", Title: "Table", Category: "Data", Icon: "list",
-			Doc: "A data grid with title, filter, sorting and paging; rows are fed by the page script (node.SetRows).", Kind: scene.Leaf,
+			Doc: "A data grid with title, filter, sorting and paging; rows are fed by the page script (node.SetRows). iconColumns render their cell value as an icon: \"folder\" or \"document\"/\"file\" for the theme icons, or an image reference (resolved like an image node's src, e.g. a path relative to the document).", Kind: scene.Leaf,
 			DefaultPlace: defaultPlace(560, 320),
 			DefaultProps: map[string]any{"columns": []any{"A", "B", "C"}},
 			Props: []scene.PropSpec{
@@ -382,6 +382,7 @@ func Specs() []scene.ComponentSpec {
 				num("pageSize", "Rows per page", "Data", 10, 1, 1000),
 				p("columnWidths", "Column widths", "Data", scene.PropOptions, nil),
 				p("buttonColumns", "Button columns", "Data", scene.PropOptions, nil),
+				p("iconColumns", "Icon columns", "Data", scene.PropOptions, nil),
 			},
 			Events: []scene.EventSpec{
 				ev("cellTapped", "A cell was tapped; evt fields: text (the displayed cell), column, row and col (displayed position on the current page) and dataRow (the row's absolute index: the position in the fed rows for a whole table, counting from the window offset for a windowed one; it follows filtering and sorting)."),

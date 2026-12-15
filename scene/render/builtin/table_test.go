@@ -2,7 +2,10 @@ package builtin
 
 import (
 	"fmt"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -379,5 +382,127 @@ func TestTableWindowedRows(t *testing.T) {
 	}
 	if got := f.tapCell(0, 0); got["text"] != "v0" || got["dataRow"] != 0 {
 		t.Fatalf("whole-set cell after windowed life = %v", got)
+	}
+}
+
+// iconColumns: the named columns paint their cell value as an icon.
+// "folder"/"document" come from the theme; anything else is an image
+// reference resolved against the document base and loaded asynchronously.
+// A tap on an icon cell is still a cellTapped for that row.
+func TestTableIconColumns(t *testing.T) {
+	doc := &scene.Document{Title: "icons", Root: &scene.Node{
+		ID: "root", Type: "free",
+		Props: map[string]any{"designW": 1000.0, "designH": 700.0, "scale": "none"},
+		Children: []*scene.Node{{ID: "tbl", Type: "table",
+			Place: scene.Place{X: 10, Y: 10, W: 560, H: 320},
+			Props: map[string]any{
+				"columns":      []any{"icon", "Name"},
+				"iconColumns":  []any{"icon"},
+				"columnWidths": []any{"50", "300"},
+			},
+		}},
+	}}
+	assets := render.NewMemoryAssets()
+	assets.Put("/app/icons/x-office-spreadsheet.svg",
+		[]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24"/></svg>`))
+
+	a := test.NewApp()
+	t.Cleanup(a.Quit)
+	var sMu sync.Mutex
+	var stats []string
+	addStat := func(x string) { sMu.Lock(); stats = append(stats, x); sMu.Unlock() }
+	statusSnapshot := func() []string { sMu.Lock(); defer sMu.Unlock(); return append([]string(nil), stats...) }
+	v := render.NewView(doc, render.Options{Registry: NewRegistry(),
+		Assets: assets, Base: "/app/scene.json", Status: addStat})
+	w := test.NewWindow(v)
+	t.Cleanup(w.Close)
+	w.Resize(fyne.NewSize(1000, 700))
+	l, _ := v.Live("tbl")
+	tl := render.UnwrapLive(l).(*tableLive)
+
+	tl.SetRows([][]string{
+		{"folder", "a"},
+		{"document", "b"},
+		{"icons/x-office-spreadsheet.svg", "c"},
+		{"icons/missing.svg", "d"},
+	})
+
+	// Collect the icon cells the table rendered for the fed rows.
+	var cells []*iconCell
+	for _, o := range treeObjects(tl.tw.Instance) {
+		if ic, ok := o.(*iconCell); ok && ic.Visible() {
+			cells = append(cells, ic)
+		}
+	}
+	if len(cells) != 4 {
+		t.Fatalf("icon cells = %d, want one per row", len(cells))
+	}
+	byWant := map[string]*iconCell{}
+	for _, c := range cells {
+		byWant[c.want] = c
+	}
+	if len(byWant) != 4 {
+		t.Fatalf("wants = %v, want the four fed references", byWant)
+	}
+
+	// Theme names paint instantly.
+	if byWant["folder"].Resource == nil || byWant["document"].Resource == nil {
+		t.Error("theme icon names did not paint")
+	}
+	// The asset loads run off-thread; wait for both to land through the
+	// table's own lock (which also orders the cell writes we read below).
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		tl.iconMu.Lock()
+		quiet := len(tl.iconWait) == 0
+		tl.iconMu.Unlock()
+		if quiet {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("asset icons never landed")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := byWant["icons/x-office-spreadsheet.svg"].Resource.Name(); got != "x-office-spreadsheet.svg" {
+		t.Errorf("asset icon = %s, want the resolved svg", got)
+	}
+	// A missing asset says so once on the status line and stays blank.
+	if byWant["icons/missing.svg"].Resource != nil {
+		t.Error("missing asset painted something")
+	}
+	says := false
+	for _, line := range statusSnapshot() {
+		if strings.Contains(line, "table tbl icon") && strings.Contains(line, "missing.svg") {
+			says = true
+		}
+	}
+	if !says {
+		t.Error("missing icon asset was not reported on the status line")
+	}
+
+	// Tapping an icon cell is a row tap like any other cell: the icon
+	// cell is itself tappable (the bare icon is not).
+	var taps []map[string]any
+	v.On("tbl", "cellTapped", func(e map[string]any) { taps = append(taps, e) })
+	for _, o := range treeObjects(tl.tw.Instance) {
+		if ic, ok := o.(*iconCell); ok && ic.Visible() && ic.want == "folder" {
+			test.Tap(ic)
+			break
+		}
+	}
+	if len(taps) != 1 || taps[0]["dataRow"] != 0 || taps[0]["text"] != "folder" {
+		t.Errorf("icon cell tap = %v, want one cellTapped for row 0", taps)
+	}
+
+	// And a plain text column keeps its tap path in widget mode too.
+	for _, o := range treeObjects(tl.tw.Instance) {
+		if lc, ok := o.(*labelCell); ok && lc.Visible() && lc.Text == "a" {
+			test.Tap(lc)
+			break
+		}
+	}
+	if len(taps) != 2 || taps[1]["dataRow"] != 0 || taps[1]["text"] != "a" {
+		t.Errorf("label cell tap = %v, want a second cellTapped for row 0", taps)
 	}
 }

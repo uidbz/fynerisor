@@ -267,6 +267,19 @@ the table's when `pageSize` equals the service limit) and feeds it with
 another `rows` action at that `offset`. `cellTapped`'s `dataRow` is then
 the absolute row index — subtract the fed window's offset to look it up.
 
+**Icon columns.** A table with the `iconColumns` prop (a list of column
+titles, like `buttonColumns`) renders those cells as icons. The cell value
+is the icon: `folder`, `document`/`file` paint fyne's theme icons, anything
+else is an image reference resolved like an image node's `src` — relative
+to the document, so an app can ship its icons beside its scene file (e.g.
+`icons/x-office-spreadsheet.svg`) and every goto loads them from its own
+app URL. Loading is off-thread and deduplicated per reference; a missing
+one says so on the status line and stays blank. Feeding icon keys as data
+keeps everything else regular: windowing, filtering, sorting and export
+see the key text, and a tap on an icon is a normal `cellTapped` for that
+row (`cell` is then the icon reference) — like every other cell in a
+widget-mode table, which routes taps through the widgets themselves.
+
 Use actions first. Use handles (below) only when you need to read live widget
 state or do several dependent writes inside one run.
 

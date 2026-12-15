@@ -40,7 +40,7 @@ Everything shares the same Fyne widgets. New *page* work targets scene3
 (Risor v3); classic widgets and classic scene sidecars remain supported and
 receive fixes. The full policy is in [MIGRATION-V2-V3.md](MIGRATION-V2-V3.md).
 
-**Current version:** 0.20.8 · **Fyne:** v2.8+ · **Risor:** v2.2+ (classic) and `go/v3` v3.0.0 (scene3)
+**Current version:** 0.20.9 · **Fyne:** v2.8+ · **Risor:** v2.2+ (classic) and `go/v3` v3.0.0 (scene3)
 
 ## Choose your path
 
