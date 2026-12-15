@@ -78,6 +78,7 @@ const EventTypeText = `{kind: "tapped", node: string, x?: float, y?: float,
 	{kind: "clicked", node: string} |
 	{kind: "cellTapped", node: string, row?: int, col?: int,
 		column?: string, cell?: string, dataRow?: int} |
+	{kind: "needRows", node: string, offset: int, limit: int, page: int} |
 	{kind: "shortcut", key: string} |
 	{kind: "timer", name: string} |
 	{kind: "page"}`
@@ -96,7 +97,7 @@ const ActionTypeText = `{do: "navigate", to: string} |
 	{do: "toggle", node: string} |
 	{do: "set", node: string, prop: string, value: any} |
 	{do: "append", node: string, text: string} |
-	{do: "rows", node: string, rows: string[][]} |
+	{do: "rows", node: string, rows: string[][], offset?: int, total?: int} |
 	{do: "open", ref?: string, to?: string} |
 	{do: "play", ref?: string, to?: string} |
 	{do: "pause"} |

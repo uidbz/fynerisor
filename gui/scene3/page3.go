@@ -457,6 +457,17 @@ func convertEvent(evt map[string]any) map[string]any {
 				out[key] = n
 			}
 		}
+	case "needRows":
+		// A server-paged table's window ask keeps its absolute row
+		// coordinates (table spec: offset, limit, page).
+		for _, key := range []string{"offset", "limit", "page"} {
+			switch n := evt[key].(type) {
+			case int:
+				out[key] = int64(n)
+			case int64:
+				out[key] = n
+			}
+		}
 	case "submitted":
 		if v, ok := evt["value"]; ok {
 			out["value"] = v

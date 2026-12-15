@@ -213,7 +213,8 @@ event kind has it.
 | `submitted` | `value` | entry (Enter), form submit row |
 | `cancelled` | — | form cancel row |
 | `clicked` | — | components that only report a click |
-| `cellTapped` | `row`, `col`, `column`, `cell`, `dataRow` | table |
+| `cellTapped` | `row`, `col`, `column`, `cell`, `dataRow` | table (`dataRow` is the absolute row index: from 0 for a whole table, from the window offset for a windowed one) |
+| `needRows` | `offset`, `limit`, `page` | table with windowed rows (the built-in pager reached a window that was not fed) |
 | `shortcut` | `key` | host shortcuts |
 | `timer` | `name` | host timers |
 | `page` | — | host page lifecycle |
@@ -247,7 +248,7 @@ handler returns. They are the normal way to change the page.
 | `show` / `hide` / `toggle` | `node` | Change runtime visibility |
 | `set` | `node`, `prop`, `value` | Set a property at runtime |
 | `append` | `node`, `text` | Append a line to an appending component (`log`) |
-| `rows` | `node`, `rows` | Replace a table's rows |
+| `rows` | `node`, `rows`, `offset?`, `total?` | Feed a table's rows; with `offset`/`total` the rows are a window of a larger result |
 | `open` / `play` / `pause` | `ref` (defaults to the event item) | Media/external content through the host opener |
 | `select` | `node` | Select a tab/collection item |
 | `status` | `text` | Write the host status line |
@@ -255,6 +256,16 @@ handler returns. They are the normal way to change the page.
 `append` and `rows` are v3-only: they are deliberately not document wiring,
 because they are runtime data streams. `call` is not an action a handler
 returns; handlers call other handlers directly, in the same run.
+
+**Server-paged tables.** A table fed `{do: "rows", node, rows, offset,
+total}` shows the whole result set to the reader: the footer's Count names
+`total`, and the built-in first/prev/next/last pager counts pages against
+it. When the pager moves onto a window the fed rows do not cover, the
+table shows an empty page and emits a `needRows` event (`{offset, limit,
+page}`); the script fetches that window (the service's page number matches
+the table's when `pageSize` equals the service limit) and feeds it with
+another `rows` action at that `offset`. `cellTapped`'s `dataRow` is then
+the absolute row index — subtract the fed window's offset to look it up.
 
 Use actions first. Use handles (below) only when you need to read live widget
 state or do several dependent writes inside one run.

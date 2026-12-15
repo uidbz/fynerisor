@@ -6,6 +6,23 @@
 
 - Nothing yet.
 
+## [0.20.8] - 2026-12-15
+
+### Added
+
+- **Server-paged tables.** A scene table can now be fed a *window* of a
+  larger result: the v3 `rows` action takes optional `offset` and `total`,
+  the footer Count names the total (not the fed rows), and the built-in
+  first/prev/next/last pager counts pages against it. When the pager
+  moves onto a window the fed rows do not cover, the table shows an empty
+  page and emits a `needRows` event (`{offset, limit, page}`) — the page
+  script fetches that window and feeds it at that offset. `cellTapped`'s
+  `dataRow` is the absolute row index in both forms, so a windowed table
+  maps taps by subtracting its window offset. Go hosts see the new
+  capability as `render.RowWindow` (`SetRowsWindow`), discovered like
+  `render.RowModel`. This is what lets a search page drive its paging
+  through the table's own buttons instead of scripting a second set.
+
 ## [0.20.7] - 2026-12-14
 
 ### Fixed

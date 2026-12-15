@@ -306,3 +306,78 @@ func TestTableButtonColumns(t *testing.T) {
 	}
 	t.Fatal(`no visible "-" button`)
 }
+
+// A windowed table (render.RowWindow): Count names the total, the built-in
+// pager counts pages against it, and a page whose rows were not fed stays
+// empty and asks for its window (needRows) until it arrives.
+func TestTableWindowedRows(t *testing.T) {
+	f := newTableFixture(t) // pageSize 10, the spec default
+	var asks []map[string]any
+	f.v.On("tbl", "needRows", func(evt map[string]any) { asks = append(asks, evt) })
+	// Search answered "5322 results" but page 1 has not been fed: the
+	// count already reads 5322 (not 0, not 150) and the table asks.
+	f.tl.SetRowsWindow(nil, 0, 5322)
+	if got := f.tl.rowCount(); got != 5322 {
+		t.Fatalf("rowCount = %d, want 5322", got)
+	}
+	var countLabel *widget.Label
+	for _, o := range f.objects() {
+		if l, ok := o.(*widget.Label); ok && l.Text == "5322" {
+			countLabel = l
+		}
+	}
+	if countLabel == nil {
+		t.Fatal("no Count label showing the total 5322")
+	}
+	if len(asks) != 1 || asks[0]["offset"] != 0 {
+		t.Fatalf("asks = %v, want one needRows for offset 0", asks)
+	}
+
+	// Feed page 1: rows 0..9 at offset 0. No further asks.
+	f.tl.SetRowsWindow(rows(10), 0, 5322)
+	if len(asks) != 1 {
+		t.Fatalf("asks = %v, want still one", asks)
+	}
+	if got := f.tapCell(0, 0); got["text"] != "v0" || got["dataRow"] != 0 {
+		t.Fatalf("first cell on page 1 = %v", got)
+	}
+
+	// The built-in Next moves to offset 10, which was not fed: the page
+	// shows empty and asks for exactly that window, naming its page.
+	test.Tap(f.button(theme.NavigateNextIcon()))
+	if len(asks) != 2 {
+		t.Fatalf("asks = %v, want a second needRows for offset 10", asks)
+	}
+	want := map[string]any{"offset": 10, "limit": 10, "page": 2}
+	for k, v := range want {
+		if asks[1][k] != v {
+			t.Errorf("needRows[%s] = %v, want %v (all: %v)", k, asks[1][k], v, asks[1])
+		}
+	}
+
+	// The script answers with the window; taps keep reporting absolute
+	// row indices, so the script maps dataRow-window offset itself.
+	p2 := make([][]string, 10)
+	for i := range p2 {
+		p2[i] = []string{fmt.Sprintf("v%d", 10+i), fmt.Sprintf("w%d", 10+i)}
+	}
+	f.tl.SetRowsWindow(p2, 10, 5322)
+	if got := f.tapCell(0, 0); got["text"] != "v10" || got["dataRow"] != 10 {
+		t.Fatalf("first cell on page 2 = %v, want v10 / absolute dataRow 10", got)
+	}
+
+	// Back to page 1 is a gap again (the window moved): ask, then answer.
+	test.Tap(f.button(theme.NavigateBackIcon()))
+	if len(asks) != 3 || asks[2]["offset"] != 0 || asks[2]["page"] != 1 {
+		t.Fatalf("asks = %v, want a third needRows for offset 0 page 1", asks)
+	}
+
+	// The plain whole-set form still works after a windowed life.
+	f.tl.SetRows(rows(3))
+	if got := f.tl.rowCount(); got != 3 {
+		t.Fatalf("rowCount after SetRows = %d, want 3", got)
+	}
+	if got := f.tapCell(0, 0); got["text"] != "v0" || got["dataRow"] != 0 {
+		t.Fatalf("whole-set cell after windowed life = %v", got)
+	}
+}

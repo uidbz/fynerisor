@@ -62,10 +62,20 @@ func (p *Page) applyAction(a any, ev map[string]any) {
 		}
 	case "rows":
 		// Feeding a table: components whose live implements render.RowModel
-		// (the table component does) take the whole row set at once.
+		// (the table component does) take the whole row set at once. With
+		// offset/total the rows are a window of a larger result
+		// (render.RowWindow): the built-in pager counts against total and
+		// answers a window it does not have with a needRows event.
 		live, ok := p.view.Live(node)
 		if !ok {
 			status("rows " + node + ": no such node")
+			break
+		}
+		rows := actionRows(m["rows"])
+		off, offOK := actionInt(m["offset"])
+		tot, totOK := actionInt(m["total"])
+		if rw, ok := render.RowWindowOf(live); ok && (offOK || totOK) {
+			rw.SetRowsWindow(rows, off, tot)
 			break
 		}
 		rm, ok := render.RowModelOf(live)
@@ -73,7 +83,7 @@ func (p *Page) applyAction(a any, ev map[string]any) {
 			status("rows " + node + ": not a row model")
 			break
 		}
-		rm.SetRows(actionRows(m["rows"]))
+		rm.SetRows(rows)
 	case "status":
 		if text, ok := m["text"].(string); ok {
 			status(text)
@@ -174,6 +184,20 @@ func normalizeActionValue(v any) any {
 // compiler checked string[][] before the value got here; the shape juggling
 // only covers how the v3 runtime hands lists back (nested []any, sometimes
 // typed slices).
+// actionInt reads an optional integer action field; JSON numbers arrive as
+// float64, Risor ints may arrive as int forms. ok=false when absent.
+func actionInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case float64:
+		return int(n), true
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	}
+	return 0, false
+}
+
 func actionRows(v any) [][]string {
 	var outer []any
 	switch o := v.(type) {

@@ -302,6 +302,9 @@ type tableLive struct {
 	widths  []string               // columnWidths prop: px strings, "" = auto
 	btnCols []string               // buttonColumns prop: column TITLES rendered as buttons
 	id      string
+	ps      int // current pageSize prop: pages per row window as well
+	off     int // absolute offset of rows[0]; 0 for the whole-set form
+	total   int // logical row count; -1 = len(rows) (the whole-set form)
 }
 
 func newTable(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
@@ -309,8 +312,9 @@ func newTable(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	tw.SetErrorSink(func(what string, err error) {
 		bc.Statusf("table %s: %v", n.ID, err)
 	})
-	l := &tableLive{bc: bc, tw: tw, cols: bc.List(n, "columns"), id: n.ID}
-	tw.RowCount = func() int { return len(l.rows) }
+	l := &tableLive{bc: bc, tw: tw, cols: bc.List(n, "columns"), id: n.ID,
+		ps: tablePageSize(bc, n), total: -1}
+	tw.RowCount = l.rowCount
 	tw.Data = l.page
 	// The tapped cell knows what it displays (text) and, through the row
 	// IDs page() assigns, which source row it is — the displayed row is
@@ -425,7 +429,8 @@ func (l *tableLive) Update(n *scene.Node, _ scene.Fields) error {
 	l.cols = l.bc.List(n, "columns")
 	l.widths = l.bc.List(n, "columnWidths")
 	l.applyWidths()
-	l.tw.SetPageSize(tablePageSize(l.bc, n)) // refreshes
+	l.ps = tablePageSize(l.bc, n)
+	l.tw.SetPageSize(l.ps) // refreshes
 	return nil
 }
 
@@ -453,19 +458,59 @@ func (l *tableLive) columnNames(width int) []string {
 	return out
 }
 
+// rowCount answers the TableWidget pager: the logical total when a window
+// was fed (SetRowsWindow), else the loaded rows themselves.
+func (l *tableLive) rowCount() int {
+	if l.total >= 0 {
+		return l.total
+	}
+	return len(l.rows)
+}
+
 // page builds one page of TableData (the TableWidget pulls it on Refresh).
 // Sorting operates per page snapshot, matching the classic script tables.
 // Every row gets its absolute index as row ID, so a tap can name the source
 // row after filtering or sorting, and rows are padded to one width so short
 // rows keep later columns aligned.
+//
+// The windowed form (SetRowsWindow): the pager counts against the total, so
+// a page can ask for rows outside the fed window. The table then shows an
+// empty page and asks for what it needs (the needRows event, once per
+// Refresh while the gap stands — a script already fetching that window
+// should ignore the repeat) until the rows arrive.
 func (l *tableLive) page(offset, limit int) *tablewidget.TableData {
 	td := tablewidget.NewTableData(l.id)
-	offset = min(max(offset, 0), len(l.rows))
-	end := offset + limit
-	if limit < 1 || end > len(l.rows) {
-		end = len(l.rows)
+	if offset < 0 {
+		offset = 0
 	}
-	rows := l.rows[offset:end]
+	if limit < 1 {
+		limit = l.ps
+	}
+	end := offset + limit
+	if l.total >= 0 {
+		end = min(end, l.total)
+	} else {
+		end = min(end, l.off+len(l.rows)) // whole set: no rows past the end
+	}
+	if end <= offset { // past the end of the logical set: an empty page
+		l.lastTd = td
+		return td
+	}
+	if offset < l.off || end > l.off+len(l.rows) {
+		l.bc.Emit(l.id, "needRows", map[string]any{
+			"offset": offset, "limit": limit,
+			"page": offset/l.ps + 1, // the table's own page number
+		})
+		l.lastTd = td
+		return td
+	}
+	return l.buildPage(td, offset, end)
+}
+
+// buildPage renders l.rows[offset-l.off : end-l.off] into td, tagging
+// every row with its absolute index.
+func (l *tableLive) buildPage(td *tablewidget.TableData, offset, end int) *tablewidget.TableData {
+	rows := l.rows[offset-l.off : end-l.off]
 	width := len(l.cols)
 	for _, r := range rows {
 		width = max(width, len(r))
@@ -492,6 +537,19 @@ func (l *tableLive) SetRows(rows [][]string) {
 	for i, r := range rows {
 		l.rows[i] = append([]string(nil), r...)
 	}
+	l.off, l.total = 0, -1
+	l.tw.Refresh()
+}
+
+// SetRowsWindow feeds a window of a larger total (render.RowWindow):
+// rows[0] sits at absolute offset, and the logical result has total rows.
+// The pager counts and pages against the total.
+func (l *tableLive) SetRowsWindow(rows [][]string, offset, total int) {
+	l.rows = make([][]string, len(rows))
+	for i, r := range rows {
+		l.rows[i] = append([]string(nil), r...)
+	}
+	l.off, l.total = max(offset, 0), max(total, 0)
 	l.tw.Refresh()
 }
 

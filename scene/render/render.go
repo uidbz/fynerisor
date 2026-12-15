@@ -57,6 +57,25 @@ type RowModel interface {
 	SetCell(row, col int, value string) bool
 }
 
+// RowWindow is the server-paging form of RowModel, discovered optionally
+// like RowModel itself. Rows are fed as a window of a larger total:
+// SetRowsWindow says where the window starts (absolute offset) and how
+// many rows the whole result has. The component's built-in pager counts
+// pages against the total; when it lands on a window that has not been
+// fed, it shows an empty page and reports the gap as a "needRows"
+// component event ({offset, limit, page}) until the rows arrive.
+type RowWindow interface {
+	SetRowsWindow(rows [][]string, offset, total int)
+}
+
+// RowWindowOf unwraps a live and reports its RowWindow, if any.
+func RowWindowOf(l Live) (RowWindow, bool) {
+	if c, ok := UnwrapLive(l).(RowWindow); ok {
+		return c, true
+	}
+	return nil, false
+}
+
 // Appender is implemented by log-style components that accept text lines at
 // runtime (the scene "log"). Discover it with AppenderOf.
 type Appender interface {

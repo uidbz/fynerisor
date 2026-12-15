@@ -383,7 +383,10 @@ func Specs() []scene.ComponentSpec {
 				p("columnWidths", "Column widths", "Data", scene.PropOptions, nil),
 				p("buttonColumns", "Button columns", "Data", scene.PropOptions, nil),
 			},
-			Events: []scene.EventSpec{ev("cellTapped", "A cell was tapped; evt fields: text (the displayed cell), column, row and col (displayed position on the current page) and dataRow (index into the SetRows rows, for node.SetCell; it follows filtering and sorting).")},
+			Events: []scene.EventSpec{
+				ev("cellTapped", "A cell was tapped; evt fields: text (the displayed cell), column, row and col (displayed position on the current page) and dataRow (the row's absolute index: the position in the fed rows for a whole table, counting from the window offset for a windowed one; it follows filtering and sorting)."),
+				ev("needRows", "The built-in pager moved to a page the fed rows do not cover (a windowed table: rows set with an offset of a larger total). evt fields: offset and limit (the row window asked for) and page (the table's own page number). The page shows an empty page until rows covering it arrive."),
+			},
 		},
 		{
 			Type: "list", Title: "List", Category: "Data", Icon: "list",
