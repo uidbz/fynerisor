@@ -6,6 +6,15 @@
 
 - Nothing yet.
 
+## [0.20.10] - 2026-12-15
+
+### Fixed
+
+- **`needRows` is in the document event vocabulary.** The scene
+  validator's known-event list (scene.Events) still missed the event the
+  windowed table gained in v0.20.8, so any document wiring a table's
+  `needRows` validated with a spurious "unknown event" warning.
+
 ## [0.20.9] - 2026-12-15
 
 ### Added

@@ -113,7 +113,7 @@ var Verbs = []string{
 var Events = []string{
 	"tapped", "doubleTapped", "secondaryTapped",
 	"hoverIn", "hoverOut", "changed", "submitted",
-	"itemTapped", "selected", "cellTapped",
+	"itemTapped", "selected", "cellTapped", "needRows",
 }
 
 // IsZero reports whether the place carries no placement information.
