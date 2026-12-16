@@ -6,6 +6,18 @@
 
 - Nothing yet.
 
+## [0.20.12] - 2026-12-16
+
+### Fixed
+
+- **Markdown nodes word-wrap.** `RichText` defaults to `Wrapping=Off`,
+  which pins a markdown block's MinSize to its longest single line: a
+  `scroll` around an answer-sized markdown block grew a horizontal
+  scrollbar and never wrapped. The v2 kernel pages set Wrapping by hand
+  on every markdown widget to work around this; the v3 document model
+  has no imperative API, so the builtin now parses markdown with
+  `Wrapping=TextWrapWord`. (Found porting the askbot chat page.)
+
 ## [0.20.11] - 2026-12-15
 
 ### Fixed

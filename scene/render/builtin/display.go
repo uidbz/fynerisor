@@ -97,6 +97,12 @@ func newText(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 
 func newMarkdown(bc *render.BuildContext, n *scene.Node) (render.Live, error) {
 	rt := widget.NewRichTextFromMarkdown(bc.Str(n, "text", ""))
+	// Word-wrap by default: RichText's Wrapping=Off keeps MinSize at the
+	// longest single line, so a Scroll around a markdown block grows a
+	// horizontal scrollbar instead of wrapping (the v2 kernel hit exactly
+	// this and set Wrapping by hand on every page). The document model has
+	// no imperative API, so the builtin wraps the way answer text wants.
+	rt.Wrapping = fyne.TextWrapWord
 	return newLeaf(rt, func(n *scene.Node, _ scene.Fields) error {
 		rt.ParseMarkdown(bc.Str(n, "text", ""))
 		return nil
