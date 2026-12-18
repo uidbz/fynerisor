@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`core3`: a headless Risor v3 runtime.** `core3.New` builds a v3
+  environment for hosts without a window: `print`/`eprint`, `now()`, the
+  `strings`, `filepath` and `os` namespaces (opaque handles, so a program
+  writes `strings.trim(s)`), the json/time/math/base64 groups, the host's own
+  `risor.Decl`s, limits with no run deadline, and context cancellation that
+  reaches host functions. `Compile` reports every check error before any host
+  function runs; `Pretty` renders diagnostics with the source line and
+  carets. This is the runtime part of the v2 removal plan (V3-PLAN P5).
+
 ### Dependencies
 
 - Nothing yet.
