@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Dependencies
+
+- Nothing yet.
+
+## [0.21.0] - 2026-12-18
+
 ### Added
 
 - **`core3`: a headless Risor v3 runtime.** `core3.New` builds a v3
@@ -12,10 +18,6 @@
   reaches host functions. `Compile` reports every check error before any host
   function runs; `Pretty` renders diagnostics with the source line and
   carets. This is the runtime part of the v2 removal plan (V3-PLAN P5).
-
-### Dependencies
-
-- Nothing yet.
 
 ## [0.20.12] - 2026-12-16
 
